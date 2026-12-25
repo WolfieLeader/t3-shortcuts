@@ -1,0 +1,5 @@
+{
+  "extends": ["coding-kit/tsconfig/base.json", "coding-kit/tsconfig/node.json", "./tsconfig.effect.json"],
+  "include": ["src/**/*.ts", "test/**/*.ts", "scripts/**/*.ts", "*.config.ts"],
+  "exclude": ["src/shortcuts"]
+}
