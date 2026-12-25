@@ -3,6 +3,7 @@
 ## 0.2.0
 
 - **Pick the effort by number:** in the open model picker (`⌘ ⇧ M`), `⌥ 1` to `⌥ 9` pick a level, also while you search for a model. Outside macOS it is `Alt`. Each level shows its number.
+- **`npx t3-shortcuts rules` shows why Claude still asks in Full access:** it lists the `ask` rules in Claude's settings, and the file of each one. It only reads.
 
 ## 0.1.0
 

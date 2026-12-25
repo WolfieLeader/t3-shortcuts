@@ -70,6 +70,20 @@ An answer can run a command on your computer, so a key works only when it is cle
 
 A queued message waits: while a request is on screen, `⌘ Enter` answers the request first.
 
+## When Claude Still Asks 🙋
+
+T3's **Full access** starts Claude in its bypass mode. Claude still asks when a command matches an `ask` rule in its own settings. This lists those rules and the file of each one, for the folder you run it in:
+
+```bash
+npx t3-shortcuts rules
+```
+
+- **To get fewer requests, make a rule narrower.** With `Bash(gh release *)` even `gh release view` asks. With `Bash(gh release create *)` it doesn't.
+- **An `allow` rule doesn't help,** because Claude checks `ask` rules first.
+- **It only reads,** and prints nothing but the rules.
+
+On Windows it reads the settings in WSL. For Claude on Windows itself, set `CLAUDE_CONFIG_DIR` to the `.claude` folder in your Windows home folder.
+
 ## With T3 Usage Sidebar 📊
 
 T3 loads only one custom frontend. If you also use [T3 Usage Sidebar](https://github.com/AdiY00/t3-usage-sidebar), the shortcuts are added on top of it, and one folder has both.
@@ -107,6 +121,7 @@ node dist/cli.mjs
 | [`src/patch.ts`](https://github.com/WolfieLeader/t3-shortcuts/blob/main/src/patch.ts) | Finds the two places in T3's code. Look here first when a T3 update breaks something |
 | [`src/publish.ts`](https://github.com/WolfieLeader/t3-shortcuts/blob/main/src/publish.ts) | Writes the patched copy, and keeps the build before it |
 | [`src/t3.ts`](https://github.com/WolfieLeader/t3-shortcuts/blob/main/src/t3.ts) | Finds T3 and the usage sidebar on macOS, Linux and Windows |
+| [`src/rules.ts`](https://github.com/WolfieLeader/t3-shortcuts/blob/main/src/rules.ts) | Lists Claude's `ask` rules |
 | [`src/job`](https://github.com/WolfieLeader/t3-shortcuts/tree/main/src/job) | The background job, for launchd and systemd |
 
 The installer uses [Effect](https://effect.website), and [coding-kit](https://github.com/WolfieLeader/coding-kit) sets up the checks.
