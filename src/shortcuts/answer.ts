@@ -40,13 +40,13 @@ const findButtons = () => {
   );
 };
 
-const hasModifier = (event: KeyboardEvent) =>
-  !event.shiftKey &&
+export const hasModifier = (event: KeyboardEvent, withShift = false) =>
+  event.shiftKey === withShift &&
   !event.altKey &&
   !event.isComposing &&
   (isMac() ? event.metaKey && !event.ctrlKey : event.ctrlKey && !event.metaKey);
 
-const isTypingElsewhere = ({ target }: KeyboardEvent) => {
+export const isTypingElsewhere = (target: EventTarget | null) => {
   const place = target instanceof Element ? target.closest(typingPlaces) : null;
   return place !== null && !place.matches(messageBox);
 };
@@ -76,7 +76,11 @@ export const startAnswer = () => {
     }
     if (buttons.length > 0) timer = window.setTimeout(update, 100);
   };
+  let page = location.href;
   new MutationObserver(() => {
+    // Another thread, and back within a moment: its request has to be on screen for the whole time again.
+    if (location.href !== page) since = new Map();
+    page = location.href;
     timer ??= window.setTimeout(update, 100);
   }).observe(document.body, { childList: true, subtree: true });
 
@@ -86,7 +90,7 @@ export const startAnswer = () => {
     (event) => {
       if (!hasModifier(event)) return;
       if (!event.repeat) {
-        const button = isTypingElsewhere(event)
+        const button = isTypingElsewhere(event.target)
           ? undefined
           : readyButtons().find((ready) => keyOf(ready) === event.key);
         button?.click();

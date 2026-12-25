@@ -66,3 +66,20 @@
     content: var(--t3-shortcuts-alt) "⇧" counter(t3-shortcuts-provider);
   }
 }
+
+/* Left of the word "Approval", over the free part of that line, so that nothing else moves. */
+[data-t3-shortcuts-next] {
+  position: relative;
+}
+
+[data-t3-shortcuts-next]::before {
+  position: absolute;
+  inset-inline-end: calc(100% + 0.25rem);
+  padding-inline: 0.25rem;
+  border-radius: 0.25rem;
+  background: var(--sidebar);
+  color: color-mix(in srgb, currentcolor 70%, transparent);
+  content: attr(data-t3-shortcuts-next);
+  font-size: 0.9em;
+  white-space: nowrap;
+}

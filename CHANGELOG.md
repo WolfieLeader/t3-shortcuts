@@ -2,6 +2,7 @@
 
 ## 0.2.0
 
+- **Go to the next thread that waits for an approval:** `⌘ ⇧ Y` opens it, also while the sidebar is closed. Outside macOS it is `Ctrl`. The sidebar shows the key on that thread.
 - **Pick the effort by number:** in the open model picker (`⌘ ⇧ M`), `⌥ 1` to `⌥ 9` pick a level, also while you search for a model. Outside macOS it is `Alt`. Each level shows its number.
 - **Pick the provider by number:** there, `⌥ ⇧ 1` to `⌥ ⇧ 9` pick your favorites or a provider. Each one shows its number.
 - **`npx t3-shortcuts rules` shows why Claude still asks in Full access:** it lists the `ask` rules in Claude's settings, and the file of each one. It only reads.
