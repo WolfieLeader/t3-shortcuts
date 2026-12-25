@@ -1,11 +1,7 @@
 // Deletes the open thread if it is settled: Cmd+Shift+Backspace, or Ctrl+Shift+Backspace outside macOS. T3 asks first.
+import { readAddress, type Target } from "./address.ts";
 import { hasMessage, hasModifier, isMac, isTypingElsewhere } from "./answer.ts";
 import { openDialog } from "./next.ts";
-
-interface Target {
-  readonly environmentId: string;
-  readonly threadId: string;
-}
 
 declare global {
   interface Window {
@@ -18,19 +14,6 @@ declare global {
 /** T3 writes "Settled 2h ago · Un-settle" there, first for the open thread and then for one in a side panel. */
 const statusLine = "[data-chat-thread-status-line]";
 const hint = "data-t3-shortcuts-delete";
-
-/** The thread in the address, which the desktop app keeps in the hash. */
-const readAddress = (): Target | undefined => {
-  const address = location.hash === "" ? location.pathname : location.hash.slice(1);
-  const [, environmentId, threadId] = address.split(/[/?]/);
-  // T3 throws an error for an empty name.
-  if (!environmentId || !threadId) return undefined;
-  try {
-    return { environmentId: decodeURIComponent(environmentId), threadId: decodeURIComponent(threadId) };
-  } catch {
-    return undefined;
-  }
-};
 
 const findSettled = () => {
   if (hasMessage() || document.querySelector(openDialog) !== null) return undefined;
