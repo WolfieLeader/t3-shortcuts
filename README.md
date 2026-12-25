@@ -23,18 +23,22 @@
 - **Always honest** — a button shows its key only while the key works
 - **Hard to press by accident** — a request has to be on screen for half a second first
 - **Works with [T3 Usage Sidebar](https://github.com/AdiY00/t3-usage-sidebar)** — one custom frontend has both
+- **Stays after T3 updates** — it adds itself again
 - **Private** — it presses T3's own buttons and sends nothing anywhere
 
 ## Installation 📦
 
-Requires Node.js 26, [pnpm](https://pnpm.io/installation), and T3 Usage Sidebar. Built for T3 Code 0.1.17. There is no installer yet:
+Requires Node.js 22 or later, and T3 Code. Built for T3 Code 0.1.17.
 
 ```bash
-git clone https://github.com/WolfieLeader/t3-shortcuts
-cd t3-shortcuts
-pnpm install
-pnpm run try
+npx t3-shortcuts
 ```
+
+| System | Before you run the command |
+| --- | --- |
+| macOS | Nothing. With more than one T3 app, set `T3_APP=/path/to/T3.app`. |
+| Linux | Open T3. An AppImage has files only while it is open. |
+| Windows | Open a WSL project in T3. Run the command in WSL with systemd, with `T3_WINDOWS_HOME=/mnt/c/Users/YOU` in front. |
 
 ## Quick Start 🚀
 
@@ -42,7 +46,7 @@ pnpm run try
 2. Select the folder that the command printed.
 3. Choose **Trust and Use**.
 
-Run `pnpm run try` again after each T3 update. To go back, select `~/.t3/frontends/sidebar-usage`, or choose **Restore Bundled Frontend**.
+That is all: the shortcuts stay after each T3 update.
 
 ## Shortcuts ⌨️
 
@@ -64,23 +68,46 @@ An answer can run a command on your computer, so a key works only when it is cle
 
 A queued message waits: while a request is on screen, `⌘ Enter` answers the request first.
 
+## With T3 Usage Sidebar 📊
+
+T3 loads only one custom frontend. If you also use [T3 Usage Sidebar](https://github.com/AdiY00/t3-usage-sidebar), the shortcuts are added on top of it, and one folder has both.
+
+- **Keep the `t3-shortcuts` folder selected in T3**, also when you install the sidebar later.
+- **After a T3 update** the sidebar goes first and the shortcuts follow, which takes up to ten minutes.
+- **If you uninstall the sidebar**, it also leaves this folder within five minutes.
+
+## If Something Is Wrong 🩹
+
+- **T3 looks broken:** choose **Restore Bundled Frontend** in T3, or select the build before it, `~/.t3/frontends/t3-shortcuts-previous`.
+- **Something is off after a T3 update:** run `npx t3-shortcuts@latest`.
+- **See what the background job did:** `~/.local/share/t3-shortcuts/update.log` on macOS, `journalctl --user -u t3-shortcuts` on Linux.
+- **Remove it:** `npx t3-shortcuts uninstall`. Then choose **Restore Bundled Frontend** in T3, or select the sidebar's own folder.
+
 ## How It Works 🔧
 
-It copies T3's web client on your computer and changes two places in the copy: it marks the two buttons, and it loads the shortcuts. The installed app stays as it is. If T3 changes one of those places, the build stops and says so.
+This is an unofficial patch. It copies T3's web client on your computer, changes two places in the copy, and writes the result as a [custom frontend](https://t3.codes/docs/custom-frontends). It marks the two buttons, and it loads the shortcuts. The installed app stays as it is.
+
+If T3 changes one of those places, the patch stops and your current build stays. The background job (launchd or systemd) checks for a new T3 every five minutes. It never downloads anything.
 
 ## Development 🛠️
+
+Requires Node.js 26 and [pnpm](https://pnpm.io/installation).
 
 ```bash
 pnpm install
 pnpm verify
+node dist/cli.mjs
 ```
 
 | Part | What it is |
 | --- | --- |
 | [`src/shortcuts`](https://github.com/WolfieLeader/t3-shortcuts/tree/main/src/shortcuts) | What runs in T3: plain TypeScript |
-| [`src/build.ts`](https://github.com/WolfieLeader/t3-shortcuts/blob/main/src/build.ts) | Adds it to a copy of T3's web client, with [Effect](https://effect.website) |
+| [`src/patch.ts`](https://github.com/WolfieLeader/t3-shortcuts/blob/main/src/patch.ts) | Finds the two places in T3's code. Look here first when a T3 update breaks something |
+| [`src/publish.ts`](https://github.com/WolfieLeader/t3-shortcuts/blob/main/src/publish.ts) | Writes the patched copy, and keeps the build before it |
+| [`src/t3.ts`](https://github.com/WolfieLeader/t3-shortcuts/blob/main/src/t3.ts) | Finds T3 and the usage sidebar on macOS, Linux and Windows |
+| [`src/job`](https://github.com/WolfieLeader/t3-shortcuts/tree/main/src/job) | The background job, for launchd and systemd |
 
-[coding-kit](https://github.com/WolfieLeader/coding-kit) sets up the checks.
+The installer uses [Effect](https://effect.website), and [coding-kit](https://github.com/WolfieLeader/coding-kit) sets up the checks.
 
 ## Contributions 🤝
 
