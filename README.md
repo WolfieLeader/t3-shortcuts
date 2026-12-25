@@ -21,6 +21,7 @@
 
 - **Approve and decline by key** — `⌘ Enter` and `⌘ Backspace`, or `Ctrl` on Windows and Linux
 - **Go to the next thread that waits for you** — `⌘ ⇧ Y`, then answer it
+- **Delete a settled thread** — `⌘ ⇧ Backspace`, and T3 asks first
 - **Pick the effort and the provider by number** — `⌘ ⇧ M`, then `⌥ 1` or `⌥ ⇧ 1`
 - **Always honest** — a key is shown only while it works
 - **Hard to press by accident** — a request has to be on screen for half a second first
@@ -57,6 +58,7 @@ That is all: the shortcuts stay after each T3 update.
 | `⌘ Enter` | `Ctrl Enter` | Approves the request |
 | `⌘ Backspace` | `Ctrl Backspace` | Declines it |
 | `⌘ ⇧ Y` | `Ctrl Shift Y` | Opens the next thread that waits for an approval. The sidebar shows the key on that thread |
+| `⌘ ⇧ Backspace` | `Ctrl Shift Backspace` | Deletes the open thread if it is settled. T3 asks first, unless you turned that off in its settings |
 | `⌥ 1` to `⌥ 9` | `Alt 1` to `Alt 9` | Picks an effort level in the open model picker (`⌘ ⇧ M`) |
 | `⌥ ⇧ 1` to `⌥ ⇧ 9` | `Alt Shift 1` to `Alt Shift 9` | Picks a provider there. The first is your favorites |
 
@@ -104,9 +106,9 @@ T3 loads only one custom frontend. If you also use [T3 Usage Sidebar](https://gi
 
 ## How It Works 🔧
 
-This is an unofficial patch. It copies T3's web client on your computer, changes two places in the copy, and writes the result as a [custom frontend](https://t3.codes/docs/custom-frontends). It marks the two buttons, and it loads the shortcuts. The installed app stays as it is.
+This is an unofficial patch. It copies T3's web client on your computer, changes three places in the copy, and writes the result as a [custom frontend](https://t3.codes/docs/custom-frontends). It marks the two buttons, gives the shortcuts T3's own way to delete a thread, and loads them. The installed app stays as it is.
 
-If T3 changes one of those places, the patch stops and your current build stays. The background job (launchd or systemd) checks for a new T3 every five minutes. It never downloads anything.
+If T3 changes the buttons, the patch stops and your current build stays. If it changes how it deletes a thread, only that key is left out. The background job (launchd or systemd) checks for a new T3 every five minutes. It never downloads anything.
 
 ## Development 🛠️
 
@@ -121,7 +123,7 @@ node dist/cli.mjs
 | Part | What it is |
 | --- | --- |
 | [`src/shortcuts`](https://github.com/WolfieLeader/t3-shortcuts/tree/main/src/shortcuts) | What runs in T3: plain TypeScript |
-| [`src/patch.ts`](https://github.com/WolfieLeader/t3-shortcuts/blob/main/src/patch.ts) | Finds the two places in T3's code. Look here first when a T3 update breaks something |
+| [`src/patch.ts`](https://github.com/WolfieLeader/t3-shortcuts/blob/main/src/patch.ts) | Finds the places in T3's code. Look here first when a T3 update breaks something |
 | [`src/publish.ts`](https://github.com/WolfieLeader/t3-shortcuts/blob/main/src/publish.ts) | Writes the patched copy, and keeps the build before it |
 | [`src/t3.ts`](https://github.com/WolfieLeader/t3-shortcuts/blob/main/src/t3.ts) | Finds T3 and the usage sidebar on macOS, Linux and Windows |
 | [`src/rules.ts`](https://github.com/WolfieLeader/t3-shortcuts/blob/main/src/rules.ts) | Lists Claude's `ask` rules |

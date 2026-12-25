@@ -2,7 +2,7 @@ import { join } from "node:path";
 
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { expect, layer } from "@effect/vitest";
-import { Effect, FileSystem, Option, PlatformError } from "effect";
+import { Console, Effect, FileSystem, Option, PlatformError } from "effect";
 import { CliError } from "effect/cli";
 import { vi } from "vitest";
 
@@ -12,6 +12,8 @@ import { findBase } from "../src/t3.ts";
 const dist = join(import.meta.dirname, "../dist");
 const answer = "onClick:()=>{!l&&!i&&a&&c(r,e.decision)}";
 const button = `t={disabled:l,${answer}},n=2`;
+const remove =
+  "x=async(e,n)=>{let r=I(e,t);if(r)return r;let i=k(),a=W(e);if(c&&i){let r=a?.thread.title??n??B(e)?.title??null,o=await u(()=>i.dialogs.confirm([t(r===null?J(`Delete thread ";
 const menu = `f(M,{disabled:l,${answer},children:n})`;
 
 const temporaryFolder = Effect.gen(function* () {
@@ -27,7 +29,7 @@ const setup = Effect.gen(function* () {
   yield* fs.makeDirectory(join(base, "assets"), { recursive: true });
   const write = (file: string, text: string) => fs.writeFileString(join(base, file), text);
   yield* write("index.html", '<head><script type="module" src="/assets/main.js"></script></head>');
-  yield* write("assets/main.js", "main()");
+  yield* write("assets/main.js", `(${remove}`);
   yield* write("assets/chat.js", `let ${button};${menu}`);
   return {
     base,
@@ -49,9 +51,25 @@ layer(NodeServices.layer)("publish", (it) => {
       const page = yield* read("index.html");
       expect(page).toMatch(/^<head><script type="module" src="\/assets\/t3-shortcuts\.js">.*main\.js/);
       expect(page).toContain("t3-shortcuts.css");
-      expect(yield* read("assets/main.js")).toBe("main()");
+      expect(yield* read("assets/main.js")).toBe(
+        `(globalThis.t3ShortcutsThread=W,globalThis.t3ShortcutsDelete=${remove}`,
+      );
       expect(yield* read("assets/t3-shortcuts.js")).toContain("data-t3-shortcuts");
       expect(yield* read("assets/t3-shortcuts.css")).toContain("⌘⌫");
+    }),
+  );
+
+  it.effect("leaves out the key that deletes a thread, and only that, when T3 has no such code, or it is unclear", () =>
+    Effect.gen(function* () {
+      for (const code of ["", remove.replace("Delete thread", "Unpin thread"), `${remove}\`;(${remove}`]) {
+        const { build, read, write } = yield* setup;
+        yield* write("assets/main.js", `(${code}`);
+        const log = vi.fn<typeof console.log>();
+        expect(yield* build.pipe(Effect.provideService(Console.Console, { ...console, log }))).toBe(true);
+        expect(log.mock.calls.join()).toContain("Without the key that deletes a thread: ");
+        expect(yield* read("assets/main.js")).toBe(`(${code}`);
+        expect(yield* read("assets/chat.js")).toContain("data-t3-shortcuts");
+      }
     }),
   );
 

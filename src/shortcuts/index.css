@@ -83,3 +83,7 @@
   font-size: 0.9em;
   white-space: nowrap;
 }
+
+[data-t3-shortcuts-delete]::after {
+  content: "· " attr(data-t3-shortcuts-delete) " Delete";
+}

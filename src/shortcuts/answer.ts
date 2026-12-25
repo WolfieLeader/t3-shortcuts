@@ -24,7 +24,7 @@ const isVisible = (button: HTMLButtonElement) => {
 };
 
 /** Then both keys already do something: T3 declines the request and sends the text, or the text is deleted. */
-const hasMessage = () =>
+export const hasMessage = () =>
   findAll(sendButton).length > 0 || findAll(messageBox).some((box) => box.textContent.trim() !== "");
 
 /** The buttons that a key can press: those of the only request on screen, unless T3 shows a warning on them. */

@@ -6,7 +6,9 @@ const threadRows = "[data-app-sidebar] [data-thread-item] [data-sidebar-row]";
 /** The hole in the shield next to "Approval". T3 translates the word, and has this shape only here. */
 const approvalIcon = 'mask path[d="M12 8v4M12 16h.01"]';
 /** T3's own list of recent threads doesn't open on top of these either. */
-const openDialog = ["dialog", "alert-dialog", "sheet"].map((name) => `[data-slot="${name}-popup"][data-open]`).join();
+export const openDialog = ["dialog", "alert-dialog", "sheet"]
+  .map((name) => `[data-slot="${name}-popup"][data-open]`)
+  .join();
 const hint = "data-t3-shortcuts-next";
 
 /** The first waiting thread below the open one, or else the first one from the top. */
