@@ -1,50 +1,98 @@
-# T3 Shortcuts
+<div align="center">
+<img src="https://raw.githubusercontent.com/WolfieLeader/t3-shortcuts/main/assets/t3-shortcuts-banner.svg" align="center" alt="banner" />
 
-Answer [T3 Code](https://t3.codes)'s approval requests without the mouse.
+<h1 align="center">t3-shortcuts</h1>
 
-![An approval request with the keys on its Decline and Approve buttons](screenshot.png)
+<p align="center">
+  Answer T3 Code's approval requests without the mouse.<br/>
+  An unofficial patch that runs only on your computer.
+</p>
 
-| Key | What it does |
-| --- | --- |
-| `⌘ Enter` | Approves the request |
-| `⌘ Backspace` | Declines it |
+<a href="https://opensource.org/licenses/MIT" rel="nofollow"><img src="https://img.shields.io/github/license/WolfieLeader/t3-shortcuts?color=DC343B" alt="License"></a>
+<a href="https://www.npmjs.com/package/t3-shortcuts" rel="nofollow"><img src="https://img.shields.io/npm/v/t3-shortcuts?color=0078D4" alt="npm version"></a>
+<a href="https://www.npmjs.com/package/t3-shortcuts" rel="nofollow"><img src="https://img.shields.io/npm/dt/t3-shortcuts.svg?color=03C03C" alt="npm downloads"></a>
+<a href="https://github.com/WolfieLeader/t3-shortcuts" rel="nofollow"><img src="https://img.shields.io/github/stars/WolfieLeader/t3-shortcuts" alt="stars"></a>
 
-On Windows and Linux, use `Ctrl` instead of `⌘`.
+</div>
 
-**The button shows the key while the key works.** It doesn't work when:
+![An approval request with the keys on its Decline and Approve buttons](https://raw.githubusercontent.com/WolfieLeader/t3-shortcuts/main/assets/screenshot.png)
 
-- the request appeared less than half a second ago
-- more than one request is on screen
-- T3 shows a warning on that button
-- there is text or an image in the message box: T3 then does what it always does
+## Highlights ✨
 
-A queued message waits: while a request is on screen, `⌘ Enter` answers the request first.
+- **Approve and decline by key** — `⌘ Enter` and `⌘ Backspace`, or `Ctrl` on Windows and Linux
+- **Always honest** — a button shows its key only while the key works
+- **Hard to press by accident** — a request has to be on screen for half a second first
+- **Works with [T3 Usage Sidebar](https://github.com/AdiY00/t3-usage-sidebar)** — one custom frontend has both
+- **Private** — it presses T3's own buttons and sends nothing anywhere
 
-## Try it
+## Installation 📦
 
-There is no installer yet. You need Node.js 26, [pnpm](https://pnpm.io/installation), and [T3 Usage Sidebar](https://github.com/AdiY00/t3-usage-sidebar), because T3 loads only one custom frontend and this one builds on top of it.
+Requires Node.js 26, [pnpm](https://pnpm.io/installation), and T3 Usage Sidebar. Built for T3 Code 0.1.17. There is no installer yet:
 
-```sh
+```bash
+git clone https://github.com/WolfieLeader/t3-shortcuts
+cd t3-shortcuts
 pnpm install
 pnpm run try
 ```
 
-Then, in T3, choose **View → Use Custom Frontend…**, select the folder that the command prints, and choose **Trust and Use**.
+## Quick Start 🚀
 
-Run `pnpm run try` again after each T3 update. To go back, select `~/.t3/frontends/sidebar-usage`, or choose **Restore bundled frontend**.
+1. In T3, choose **View → Use Custom Frontend…**
+2. Select the folder that the command printed.
+3. Choose **Trust and Use**.
 
-## How it works
+Run `pnpm run try` again after each T3 update. To go back, select `~/.t3/frontends/sidebar-usage`, or choose **Restore Bundled Frontend**.
 
-This is an unofficial patch, built for T3 Code 0.1.17. It copies T3's web client on your computer and changes two places in the copy: it marks the two buttons, and it loads the shortcuts. If T3 changes one of those places, the build stops and says so.
+## Shortcuts ⌨️
 
-The shortcuts press T3's own buttons. They send nothing anywhere.
+| macOS | Windows and Linux | What it does |
+| --- | --- | --- |
+| `⌘ Enter` | `Ctrl Enter` | Approves the request |
+| `⌘ Backspace` | `Ctrl Backspace` | Declines it |
 
-## Develop
+## When a Key Does Nothing 🛡️
+
+An answer can run a command on your computer, so a key works only when it is clear which request you mean:
+
+| On screen | What happens |
+| --- | --- |
+| The request appeared less than half a second ago | Nothing |
+| More than one request | Nothing, until one is left |
+| A warning on the button | Use the mouse for that button |
+| Text or an image in the message box | What T3 always does |
+
+A queued message waits: while a request is on screen, `⌘ Enter` answers the request first.
+
+## How It Works 🔧
+
+It copies T3's web client on your computer and changes two places in the copy: it marks the two buttons, and it loads the shortcuts. The installed app stays as it is. If T3 changes one of those places, the build stops and says so.
+
+## Development 🛠️
+
+```bash
+pnpm install
+pnpm verify
+```
 
 | Part | What it is |
 | --- | --- |
-| [`src/shortcuts`](src/shortcuts) | What runs in T3: plain TypeScript |
-| [`src/build.ts`](src/build.ts) | Adds it to a copy of T3's web client |
-| [`scripts/try.ts`](scripts/try.ts) | `pnpm run try` |
+| [`src/shortcuts`](https://github.com/WolfieLeader/t3-shortcuts/tree/main/src/shortcuts) | What runs in T3: plain TypeScript |
+| [`src/build.ts`](https://github.com/WolfieLeader/t3-shortcuts/blob/main/src/build.ts) | Adds it to a copy of T3's web client, with [Effect](https://effect.website) |
 
-`pnpm verify` runs every check. The build uses [Effect](https://effect.website), and [coding-kit](https://github.com/WolfieLeader/coding-kit) sets up the checks.
+[coding-kit](https://github.com/WolfieLeader/coding-kit) sets up the checks.
+
+## Contributions 🤝
+
+- Open an [issue](https://github.com/WolfieLeader/t3-shortcuts/issues) or feature request
+- Submit a PR to improve the package
+- Star the repo if you find it useful
+
+<div align="center">
+<br/>
+
+Crafted carefully by [WolfieLeader](https://github.com/WolfieLeader)
+
+This project is licensed under the [MIT License](https://opensource.org/licenses/MIT).
+
+</div>
