@@ -1,12 +1,12 @@
 // @vitest-environment happy-dom
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { startEffort } from "./effort.ts";
+import { startPicker } from "./picker.ts";
 
 const claude = ["Default", "Low", "Medium", "High", "Extra High", "Max"];
 let picks: string[] = [];
 const platform = vi.spyOn(navigator, "platform", "get").mockReturnValue("MacIntel");
-startEffort();
+startPicker();
 let heard = false;
 document.addEventListener("keydown", () => (heard = true), { capture: true });
 
@@ -16,11 +16,21 @@ const find = (selector: string) => {
   return element;
 };
 
+const accounts = ["Favorites", "Codex", "Work", "Home"];
+
 /** Adds a model picker the way T3 does: other options below the levels, and the speed in the footer. */
-const openPicker = (levels: readonly string[], { state = "data-open", attributes = "" } = {}) => {
+const openPicker = (
+  levels: readonly string[],
+  { state = "data-open", attributes = "", providers = accounts, off = [] as readonly string[] } = {},
+) => {
   const popover = document.createElement("div");
   popover.innerHTML = `<div data-slot="popover-popup" ${state}>
     <input value="opus" />
+    <div data-model-picker-sidebar="true">
+      <div data-model-picker-selected-indicator="true"></div>
+      ${providers.map((name) => `<div data-model-picker-provider="${name}">${off.includes(name) ? `<span><button disabled>${name}</button></span>` : `<button>${name}</button>`}</div>`).join("")}
+      <button>Add provider</button>
+    </div>
     <div data-model-picker-effort>
       <div role="radiogroup">
         <div>A note that T3 shows above levels that are off</div>
@@ -107,7 +117,6 @@ describe("Option and a number", () => {
   it.each([
     ["Cmd, which picks a model", "Digit1", { altKey: false, metaKey: true }],
     ["no modifier", "Digit1", { altKey: false }],
-    ["Shift too", "Digit1", { shiftKey: true }],
     ["Ctrl too, which is AltGr on Windows", "Digit1", { ctrlKey: true }],
     ["Cmd too", "Digit1", { metaKey: true }],
     ["an input method that is composing", "Digit1", { isComposing: true }],
@@ -121,46 +130,91 @@ describe("Option and a number", () => {
   });
 });
 
+describe("Option, Shift and a number", () => {
+  it("picks that provider from the model search, which keeps the focus and gets no character", () => {
+    openPicker(claude);
+    expect(press("Digit3", { shiftKey: true, key: "‹" })).toBe(false);
+    expect(picks).toStrictEqual(["Work"]);
+    expect(document.activeElement).toBe(find("input"));
+  });
+
+  it("leaves out a provider that can't be used, and never adds one", () => {
+    openPicker(claude, { off: ["Codex"] });
+    for (const code of ["Digit1", "Digit2", "Digit3", "Digit4", "Digit5"]) {
+      expect(press(code, { shiftKey: true })).toBe(false);
+    }
+    expect(picks).toStrictEqual(["Favorites", "Work", "Home"]);
+  });
+
+  it("is left to T3 while a search hides the providers", () => {
+    openPicker(claude, { providers: [] });
+    expect(press("Digit1", { shiftKey: true })).toBe(true);
+    expect(picks).toStrictEqual([]);
+  });
+});
+
 it.each([
   ["MacIntel", '"⌥"'],
   ["Win32", '"Alt+"'],
   ["Linux x86_64", '"Alt+"'],
 ])("shows the name of the key on %s, only in this window", (system, name) => {
   platform.mockReturnValue(system);
-  startEffort();
+  startPicker();
   expect(document.body.style.getPropertyValue("--t3-shortcuts-alt")).toBe(name);
+  expect(document.body.style.getPropertyValue("--t3-shortcuts-only")).toBe('""');
   // T3 copies the attributes of the root to a thread's own window, where the keys don't work.
   expect(document.documentElement.getAttributeNames()).toStrictEqual([]);
 });
 
 describe("the numbers", async () => {
   const { default: css } = await vi.importActual<{ default: string }>("./index.css?raw");
-  /** happy-dom has no `:focus-within`, and never finds an `::after`. */
-  const selector = /(?<selector>\[data-slot[^{]+)::after \{/.exec(css)?.groups?.["selector"] ?? "";
-  const numbered = () =>
-    [...document.querySelectorAll(selector.replace(":focus-within", ":has(:focus)"))].map((label) => label.textContent);
+  /** happy-dom has no `:focus-within` and no `:nth-child(… of …)`, and never finds an `::after`. */
+  const numbered = (kind: "effort-level" | "provider") => {
+    const selector = new RegExp(`(\\[data-slot[^{}]+${kind}\\][^{}]+?)::after \\{`).exec(css)?.[1] ?? "";
+    const firstNine = /:nth-child\(-n \+ 9 of (.+\)\))\)/;
+    const choice = firstNine.exec(selector)?.[1] ?? ":not(*)";
+    const rows = document.querySelectorAll(`[data-model-picker-provider]${choice}`);
+    for (const row of [...rows].slice(0, 9)) row.setAttribute("data-first-nine", "");
+    const labels = selector.replace(":focus-within", ":has(:focus)").replace(firstNine, "[data-first-nine]");
+    return [...document.querySelectorAll(labels)].map((label) => label.textContent);
+  };
 
   it.each([
     ["Claude", claude, {}],
     ["a model with more than nine levels", [...claude, "7", "8", "9", "10", "11"], {}],
     ["levels that are off", claude, { attributes: "disabled" }],
+    ["a provider that is off", claude, { off: ["Codex", "Home"] }],
+    [
+      "more than nine providers, and one that is off",
+      claude,
+      { providers: [...accounts, "5", "6", "7", "8", "9", "10", "11"], off: ["Codex"] },
+    ],
     ["a picker that is closing", claude, { state: "data-closed data-ending-style" }],
     ["a model without levels", [], {}],
-  ])("are on the levels that a key picks: %s", (_, levels, options) => {
+  ])("are on what a key picks: %s", (_, levels, options) => {
     openPicker(levels, options);
-    const shown = numbered();
-    for (let number = 1; number <= 9; number += 1) press(`Digit${number}`);
-    expect(shown).toStrictEqual(picks);
+    for (const [kind, shiftKey] of [
+      ["effort-level", false],
+      ["provider", true],
+    ] as const) {
+      picks = [];
+      const shown = numbered(kind);
+      for (let number = 1; number <= 9; number += 1) press(`Digit${number}`, { shiftKey });
+      expect(shown).toStrictEqual(picks);
+    }
   });
 
   it("are gone while the focus is outside the picker", () => {
     openPicker(claude);
-    expect(numbered()).toHaveLength(claude.length);
+    expect(numbered("effort-level")).toHaveLength(claude.length);
+    expect(numbered("provider")).toHaveLength(accounts.length);
     find("[data-testid]").focus();
-    expect(numbered()).toStrictEqual([]);
+    expect([...numbered("effort-level"), ...numbered("provider")]).toStrictEqual([]);
   });
 
-  it("need the name of the key, which a thread's own window doesn't have", () => {
-    expect(css).toContain("content: var(--t3-shortcuts-alt) counter(");
+  it("need what only this window has, as the keys don't work in a thread's own window", () => {
+    const numbers = css.match(/content: .*counter\(.*/g);
+    expect(numbers).toHaveLength(3);
+    for (const number of numbers ?? []) expect(number).toMatch(/^content: var\(--t3-shortcuts-(?:alt|only)\) /);
   });
 });
