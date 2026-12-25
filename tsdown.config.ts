@@ -18,7 +18,7 @@ export default defineConfig([
     target: "es2024",
     dts: false,
     deps: { onlyBundle: [] },
-    copy: [{ from: "src/shortcuts/answer.css", to: "dist", rename: "t3-shortcuts.css" }],
+    copy: [{ from: "src/shortcuts/index.css", to: "dist", rename: "t3-shortcuts.css" }],
     failOnWarn: true,
   },
 ]);

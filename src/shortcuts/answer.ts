@@ -10,7 +10,7 @@ const typingPlaces = 'input, textarea, select, [contenteditable="true"], [data-t
 /** How long a request has to be on screen, so that a key pressed for something else never answers it. */
 const delay = 500;
 
-const isMac = () => navigator.platform.startsWith("Mac");
+export const isMac = () => navigator.platform.startsWith("Mac");
 
 const findAll = (selector: string) => [...document.querySelectorAll<HTMLButtonElement>(selector)];
 

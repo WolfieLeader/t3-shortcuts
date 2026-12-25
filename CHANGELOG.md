@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.0
+
+- **Pick the effort by number:** in the open model picker (`⌘ ⇧ M`), `⌥ 1` to `⌥ 9` pick a level, also while you search for a model. Outside macOS it is `Alt`. Each level shows its number.
+
 ## 0.1.0
 
 The first release, built for T3 Code 0.1.17.
