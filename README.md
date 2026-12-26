@@ -20,6 +20,7 @@
 ## Highlights ✨
 
 - **Approve and decline by key** — `⌘ Enter` and `⌘ Backspace`, or `Ctrl` on Windows and Linux
+- **Go to the next thread that waits for you** — `⌘ ⇧ Y`, then answer it
 - **Pick the effort and the provider by number** — `⌘ ⇧ M`, then `⌥ 1` or `⌥ ⇧ 1`
 - **Always honest** — a key is shown only while it works
 - **Hard to press by accident** — a request has to be on screen for half a second first
@@ -55,6 +56,7 @@ That is all: the shortcuts stay after each T3 update.
 | --- | --- | --- |
 | `⌘ Enter` | `Ctrl Enter` | Approves the request |
 | `⌘ Backspace` | `Ctrl Backspace` | Declines it |
+| `⌘ ⇧ Y` | `Ctrl Shift Y` | Opens the next thread that waits for an approval. The sidebar shows the key on that thread |
 | `⌥ 1` to `⌥ 9` | `Alt 1` to `Alt 9` | Picks an effort level in the open model picker (`⌘ ⇧ M`) |
 | `⌥ ⇧ 1` to `⌥ ⇧ 9` | `Alt Shift 1` to `Alt Shift 9` | Picks a provider there. The first is your favorites |
 
