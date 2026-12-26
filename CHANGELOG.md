@@ -5,7 +5,7 @@
 The first release, built for T3 Code 0.1.17.
 
 - **Answer an approval request with the keyboard:** `⌘ Enter` approves it and `⌘ Backspace` declines it. Outside macOS it is `Ctrl`.
-- **A key works only when it is clear which request you mean:** the only one on screen, there for at least half a second, with nothing in the message box. A button shows its key only while the key works.
+- **A key works only when it is clear which request you mean:** the only one on screen, there for at least half a second, with nothing in the message box. A button shows its key at once, faint until the key works.
 - **Go to the next thread that waits for an approval:** `⌘ ⇧ Y` opens it, also while the sidebar is closed. Outside macOS it is `Ctrl`. The sidebar shows the key on that thread.
 - **Delete a settled thread:** while it is open, `⌘ ⇧ Backspace` does what Delete does in T3's menu, and T3 asks first. The key is next to "Settled" above the message box, and next to Delete in that menu.
 - **Pick the effort by number:** in the open model picker (`⌘ ⇧ M`), `⌥ 1` to `⌥ 9` pick a level, also while you search for a model. Outside macOS it is `Alt`. Each level shows its number.

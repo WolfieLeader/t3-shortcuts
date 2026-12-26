@@ -1,22 +1,12 @@
-[data-t3-shortcuts][aria-keyshortcuts]::after {
+/* The key on Approve and Decline: faint at first, and brighter once it works. */
+[data-t3-shortcuts-answer]::after {
+  content: attr(data-t3-shortcuts-answer);
   font-size: 0.9em;
-  opacity: 0.7;
+  opacity: 0.35;
 }
 
-[data-t3-shortcuts][aria-keyshortcuts="Meta+Enter"]::after {
-  content: "⌘↵";
-}
-
-[data-t3-shortcuts][aria-keyshortcuts="Control+Enter"]::after {
-  content: "Ctrl+↵";
-}
-
-[data-t3-shortcuts][aria-keyshortcuts="Meta+Backspace"]::after {
-  content: "⌘⌫";
-}
-
-[data-t3-shortcuts][aria-keyshortcuts="Control+Backspace"]::after {
-  content: "Ctrl+⌫";
+[data-t3-shortcuts-answer][aria-keyshortcuts]::after {
+  opacity: 0.8;
 }
 
 /* The choices that a key picks in picker.ts. */

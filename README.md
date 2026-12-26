@@ -25,7 +25,7 @@
 - **Pick the effort and the provider by number** — `⌘ ⇧ M`, then `⌥ 1` or `⌥ ⇧ 1`
 - **See the number of each thread** — `⌘ 1` to `⌘ 9`, without holding `⌘`
 - **T3's own keys on hover** — on the model, Usage and Settle buttons, and a few more
-- **Always honest** — a key is shown only while it works
+- **Always honest** — a key is shown only while it works, and faint until it does
 - **Hard to press by accident** — a request has to be on screen for half a second first
 - **Works with [T3 Usage Sidebar](https://github.com/AdiY00/t3-usage-sidebar)** — one custom frontend has both
 - **Stays after T3 updates** — it adds itself again

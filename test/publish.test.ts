@@ -69,7 +69,7 @@ layer(NodeServices.layer)("publish", (it) => {
         `(globalThis.t3ShortcutsThread=W,globalThis.t3ShortcutsDelete=${remove}`,
       );
       expect(yield* read("assets/t3-shortcuts.js")).toContain("data-t3-shortcuts");
-      expect(yield* read("assets/t3-shortcuts.css")).toContain("⌘⌫");
+      expect(yield* read("assets/t3-shortcuts.css")).toContain("data-t3-shortcuts-answer");
     }),
   );
 

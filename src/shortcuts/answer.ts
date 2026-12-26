@@ -3,6 +3,7 @@
 /** The patch marks T3's two answer buttons with what they send: `accept <request>` or `decline <request>`. */
 const answerButtons = "[data-t3-shortcuts]";
 const messageBox = '[data-testid="composer-editor"]';
+const hint = "data-t3-shortcuts-answer";
 /** T3 enables this only when there is something to send, which can also be just an image. */
 const sendButton = '[data-chat-composer-form] [type="submit"]:not([disabled])';
 const typingPlaces = 'input, textarea, select, [contenteditable="true"], [data-terminal-owner]';
@@ -17,6 +18,8 @@ const findAll = (selector: string) => [...document.querySelectorAll<HTMLButtonEl
 const answerOf = (button: HTMLButtonElement) => button.getAttribute("data-t3-shortcuts") ?? "";
 
 const keyOf = (button: HTMLButtonElement) => (answerOf(button).startsWith("accept ") ? "Enter" : "Backspace");
+
+const labelOf = (button: HTMLButtonElement) => `${isMac() ? "⌘" : "Ctrl+"}${keyOf(button) === "Enter" ? "↵" : "⌫"}`;
 
 const isVisible = (button: HTMLButtonElement) => {
   const { left, top, width, height } = button.getBoundingClientRect();
@@ -61,13 +64,17 @@ export const startAnswer = () => {
     return buttons.filter((button) => now - (since.get(answerOf(button)) ?? now) >= delay);
   };
 
+  let frame: number | undefined;
   let timer: number | undefined;
-  /** Shows the key on each button while it works, and keeps looking for as long as T3 shows a request. */
+  /** Shows the key on each button, faint until it works, and keeps looking for as long as T3 shows a request. */
   const update = () => {
-    timer = undefined;
+    frame = undefined;
+    window.clearTimeout(timer);
     const ready = readyButtons();
     const buttons = findAll(answerButtons);
     for (const button of buttons) {
+      if (since.has(answerOf(button))) button.setAttribute(hint, labelOf(button));
+      else button.removeAttribute(hint);
       if (ready.includes(button)) {
         button.setAttribute("aria-keyshortcuts", `${isMac() ? "Meta" : "Control"}+${keyOf(button)}`);
       } else {
@@ -81,7 +88,8 @@ export const startAnswer = () => {
     // Another thread, and back within a moment: its request has to be on screen for the whole time again.
     if (location.href !== page) since = new Map();
     page = location.href;
-    timer ??= window.setTimeout(update, 100);
+    // Before the button is painted, so that it doesn't grow a moment later.
+    frame ??= window.requestAnimationFrame(update);
   }).observe(document.body, { childList: true, subtree: true });
 
   let answered = false;
