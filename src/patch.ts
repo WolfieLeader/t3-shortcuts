@@ -19,6 +19,20 @@ const answerButton = /onClick:\(\)=>\{[^{}]*\((?<request>[$\w]+),(?<option>[$\w]
 const deleteThread =
   /(?<=\()[$\w]+=async\((?<target>[$\w]+),(?<title>[$\w]+)\)=>\{let (?<failure>[$\w]+)=[$\w]+\(\k<target>,[$\w]+\);if\(\k<failure>\)return \k<failure>;let [$\w]+=[$\w]+\(\),(?<found>[$\w]+)=(?<thread>[$\w]+)\(\k<target>\);if\([$\w]+&&[$\w]+\)\{let [$\w]+=\k<found>\?\.thread\.title\?\?\k<title>\?\?[$\w]+\(\k<target>\)\?\.title\?\?null,[$\w]+=await [$\w]+\(\(\)=>[$\w]+\.dialogs\.confirm\(\[[$\w]+\([$\w]+===null\?[$\w]+\(`Delete thread /g;
 
+/**
+ * Where T3's menu of a thread finds the key of an item: `label = command ? shortcutLabel(command) : null`. It has none
+ * for "Delete".
+ */
+const menuKey =
+  /(?<=let [$\w]+=[$\w]+\[(?<item>[$\w]+)\.id\],[$\w]+=)(?=[$\w]+\?[$\w]+\([$\w]+\):null;return [$\w]+\?\{\.\.\.\k<item>,detail:)/g;
+
+/**
+ * When T3 shows the number of each thread: after a moment of holding Cmd, `held.getSnapshot() && !switcherOpen() && …`.
+ * While the model picker is open, the numbers pick a model.
+ */
+const threadNumbers =
+  /(?<=\(\)=>)[$\w]+\.getSnapshot\(\)&&![$\w]+\(\)&&[$\w]+\([$\w]+\.getSnapshot\(\),[$\w]+,\{platform:navigator\.platform,context:(?<context>[$\w]+)\((?<thread>[$\w]+)\)\}\)/g;
+
 /** T3 has a tooltip for the model button, but not in the message box: `isComposerOwned ? <span> : <Tooltip>`. */
 const modelName = /(?<=\.isComposerOwned)\?\(0,[$\w]+\.jsx\)\(`span`,\{\.\.\./g;
 
@@ -39,6 +53,16 @@ const extras = [
     pattern: deleteThread,
     text: ({ thread }: Record<string, string>) =>
       `globalThis.t3ShortcutsThread=${thread},globalThis.t3ShortcutsDelete=`,
+  },
+  {
+    name: "the key next to Delete in T3's menu",
+    pattern: menuKey,
+    text: ({ item }: Record<string, string>) => `${item}.id==="delete"?globalThis.t3ShortcutsDeleteKey?.():`,
+  },
+  {
+    name: "the numbers of the threads",
+    pattern: threadNumbers,
+    text: ({ context, thread }: Record<string, string>) => `!${context}(${thread}).modelPickerOpen||`,
   },
   { name: "the key on hover for the model button", pattern: modelName, text: () => "&&false" },
   {
@@ -74,8 +98,8 @@ const insert = Effect.fnUntraced(function* (
   return new Map(files).set(file, `${code.slice(0, match.index)}${text(match.groups ?? {})}${code.slice(match.index)}`);
 });
 
-/** The files of T3's web client that change, and the ones that are new. */
-export const patchedFiles = Effect.fn("patchedFiles")(function* (base: string, dist: string) {
+/** The files of T3's web client that change, and the ones that are new. `version` names the build. */
+export const patchedFiles = Effect.fn("patchedFiles")(function* (base: string, dist: string, version: string) {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const read = Effect.fnUntraced(function* (file: string) {
@@ -104,13 +128,21 @@ export const patchedFiles = Effect.fn("patchedFiles")(function* (base: string, d
         ),
       ),
   );
+  const changed = Object.fromEntries([...patched].filter(([file, code]) => code !== assets.get(file)));
+  // T3 loads the page again after a build, but the browser keeps the scripts it already has, unless their address is new.
+  // T3 Usage Sidebar adds a map as well. The first one wins, and this one is above it.
+  const address = (file: string) => `/${file}?v=${version.slice(0, 12)}`;
+  const imports = Object.fromEntries(Object.keys(changed).map((file) => [`/${file}`, address(file)]));
   const page = yield* insert(
     new Map([yield* read("index.html")]),
     pageStart,
-    () => `<script type="module" src="/assets/${script}"></script><link rel="stylesheet" href="/assets/${styles}">`,
+    () =>
+      `<script type="importmap">${JSON.stringify({ imports })}</script>` +
+      `<script type="module" src="${address(`assets/${script}`)}"></script>` +
+      `<link rel="stylesheet" href="${address(`assets/${styles}`)}">`,
   );
   return {
-    ...Object.fromEntries([...patched].filter(([file, code]) => code !== assets.get(file))),
+    ...changed,
     ...Object.fromEntries(page),
     [`assets/${script}`]: yield* fs.readFileString(path.join(dist, script)),
     [`assets/${styles}`]: yield* fs.readFileString(path.join(dist, styles)),

@@ -8,6 +8,8 @@ declare global {
     /** The patch adds both: what T3 knows about a thread, and what "Delete" does in T3's menu of a thread. */
     readonly t3ShortcutsThread?: (target: Target) => { readonly thread: { readonly settledOverride?: unknown } } | null;
     readonly t3ShortcutsDelete?: (target: Target) => Promise<{ readonly _tag: "Success" | "Failure" }>;
+    /** The patch asks this for the key next to "Delete" in that menu. */
+    t3ShortcutsDeleteKey?: () => string | undefined;
   }
 }
 
@@ -22,18 +24,23 @@ const findSettled = () => {
   return found?.thread.settledOverride === "settled" ? target : undefined;
 };
 
+/** The key, while it works. */
+const readKey = () => findSettled() && (isMac() ? "⇧⌘⌫" : "Ctrl+Shift+⌫");
+
 const askAndDelete = async (target: Target) => {
   const result = await window.t3ShortcutsDelete?.(target);
   if (result?._tag === "Failure") window.alert("T3 could not delete this thread.");
 };
 
 export const startDelete = () => {
+  window.t3ShortcutsDeleteKey = readKey;
   let timer: number | undefined;
   const update = () => {
     timer = undefined;
     const line = document.querySelector(statusLine);
-    if (findSettled() === undefined) line?.removeAttribute(hint);
-    else line?.setAttribute(hint, isMac() ? "⇧⌘⌫" : "Ctrl+Shift+⌫");
+    const key = readKey();
+    if (key === undefined) line?.removeAttribute(hint);
+    else line?.setAttribute(hint, key);
   };
   new MutationObserver(() => {
     timer ??= window.setTimeout(update, 100);

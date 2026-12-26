@@ -279,26 +279,31 @@ describe("with the answer keys", () => {
     expect(answers.map(({ answer }) => answer)).toStrictEqual(["accept a-1"]);
   });
 
-  it("never answers a request that was on screen for less than half a second, however fast you press", async () => {
-    // The same random numbers in each run, so that a failure repeats.
-    let seed = 1;
-    const random = (limit: number) => {
-      seed = (seed * 48_271) % 2_147_483_647;
-      return seed % limit;
-    };
-    for (let round = 0; round < 40; round += 1) {
-      await show({ a: "approval", b: "done", c: "approval", d: round % 2 === 0 ? "approval" : "done" }, "a");
-      loading = random(3) * 40;
-      for (let step = 0; step < 25; step += 1) {
-        const repeat = random(4) === 0;
-        if (random(2) === 0) next({ repeat });
-        else press(random(3) === 0 ? "Backspace" : "Enter", { repeat });
-        // Often a few keys at once, and sometimes long enough for an answer.
-        await wait(random([1, 20, 20, 150, 900][random(5)] ?? 1));
+  // It takes 3 seconds, and more on a busy computer.
+  it(
+    "never answers a request that was on screen for less than half a second, however fast you press",
+    { timeout: 30_000 },
+    async () => {
+      // The same random numbers in each run, so that a failure repeats.
+      let seed = 1;
+      const random = (limit: number) => {
+        seed = (seed * 48_271) % 2_147_483_647;
+        return seed % limit;
+      };
+      for (let round = 0; round < 40; round += 1) {
+        await show({ a: "approval", b: "done", c: "approval", d: round % 2 === 0 ? "approval" : "done" }, "a");
+        loading = random(3) * 40;
+        for (let step = 0; step < 25; step += 1) {
+          const repeat = random(4) === 0;
+          if (random(2) === 0) next({ repeat });
+          else press(random(3) === 0 ? "Backspace" : "Enter", { repeat });
+          // Often a few keys at once, and sometimes long enough for an answer.
+          await wait(random([1, 20, 20, 150, 900][random(5)] ?? 1));
+        }
       }
-    }
-    expect(clicks.length).toBeGreaterThan(100);
-    expect(answers.length).toBeGreaterThan(10);
-    expect(Math.min(...answers.map(({ time }) => time))).toBeGreaterThanOrEqual(500);
-  });
+      expect(clicks.length).toBeGreaterThan(100);
+      expect(answers.length).toBeGreaterThan(10);
+      expect(Math.min(...answers.map(({ time }) => time))).toBeGreaterThanOrEqual(500);
+    },
+  );
 });

@@ -1,22 +1,12 @@
-[data-t3-shortcuts][aria-keyshortcuts]::after {
+/* The key on Approve and Decline: faint at first, and brighter once it works. */
+[data-t3-shortcuts-answer]::after {
+  content: attr(data-t3-shortcuts-answer);
   font-size: 0.9em;
-  opacity: 0.7;
+  opacity: 0.35;
 }
 
-[data-t3-shortcuts][aria-keyshortcuts="Meta+Enter"]::after {
-  content: "⌘↵";
-}
-
-[data-t3-shortcuts][aria-keyshortcuts="Control+Enter"]::after {
-  content: "Ctrl+↵";
-}
-
-[data-t3-shortcuts][aria-keyshortcuts="Meta+Backspace"]::after {
-  content: "⌘⌫";
-}
-
-[data-t3-shortcuts][aria-keyshortcuts="Control+Backspace"]::after {
-  content: "Ctrl+⌫";
+[data-t3-shortcuts-answer][aria-keyshortcuts]::after {
+  opacity: 0.8;
 }
 
 /* The choices that a key picks in picker.ts. */
@@ -64,6 +54,37 @@
     top: 0;
     inset-inline-start: auto;
     content: var(--t3-shortcuts-alt) "⇧" counter(t3-shortcuts-provider);
+  }
+}
+
+/*
+ * The number of each thread. T3 shows it in place of the status or the time, while you hold Cmd. Here it is there all the
+ * time, so it is quiet and next to them: before the time of a settled thread, and at the end of the title in a card.
+ */
+[data-app-sidebar] [data-jump-hint] {
+  background: none;
+  opacity: 0.6;
+}
+
+[data-app-sidebar] span:has(> [data-jump-hint]) {
+  column-gap: 0.375rem;
+
+  > :not([data-jump-hint]) {
+    grid-column: 2;
+    visibility: visible;
+  }
+}
+
+:is([data-testid="sidebar-row-card"], [data-testid="sidebar-draft-row"]) {
+  & [data-jump-hint] {
+    position: absolute;
+    top: calc(100% + 0.25rem);
+    inset-inline-end: 0;
+    padding: 0;
+  }
+
+  &:has([data-jump-hint]) > div > :nth-child(2) {
+    padding-inline-end: 1.75rem;
   }
 }
 

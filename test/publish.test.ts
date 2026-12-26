@@ -24,6 +24,11 @@ const keyLabel =
 const keyLookup =
   "function Tw(e,t){if(t.isComposing)return;let{commands:n,options:r}=e,i=rm(t,r.keybindings?.()??Y.get(Ci),{matchCommand:e=>n[e]!==void 0,readContext:()=>({...Sw(t),...r.context?.()})});return i}";
 
+/** When T3 shows the number of each thread, and where it adds the keys to its menu of a thread. */
+const threadNumbers =
+  "r=()=>YX.getSnapshot()&&!Ime()&&JH(bX.getSnapshot(),e,{platform:navigator.platform,context:JX(t)})";
+const menuKeys = "function cF(e,t){return t?e.map(e=>{let n=sF[e.id],r=n?t(n):null;return r?{...e,detail:r}:e}):e}";
+
 const temporaryFolder = Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem;
   return yield* fs.makeTempDirectoryScoped({ prefix: "t3-shortcuts-" });
@@ -39,6 +44,7 @@ const setup = Effect.gen(function* () {
   yield* write("index.html", '<head><script type="module" src="/assets/main.js"></script></head>');
   yield* write("assets/main.js", `(${remove}`);
   yield* write("assets/chat.js", `let ${button};${menu}`);
+  yield* write("assets/sidebar.js", `${threadNumbers};${menuKeys}`);
   return {
     base,
     frontend,
@@ -57,13 +63,20 @@ layer(NodeServices.layer)("publish", (it) => {
         `let t={disabled:l,"data-t3-shortcuts":e.decision+" "+r,${answer}},n=2;${menu}`,
       );
       const page = yield* read("index.html");
-      expect(page).toMatch(/^<head><script type="module" src="\/assets\/t3-shortcuts\.js">.*main\.js/);
-      expect(page).toContain("t3-shortcuts.css");
+      const version = /t3-shortcuts\.css\?v=(\w+)"/.exec(page)?.[1];
+      const address = (file: string): [string, string] => [`/assets/${file}`, `/assets/${file}?v=${version}`];
+      const imports = Object.fromEntries(["chat.js", "main.js", "sidebar.js"].map(address));
+      expect(page).toBe(
+        `<head><script type="importmap">${JSON.stringify({ imports })}</script>` +
+          `<script type="module" src="${address("t3-shortcuts.js")[1]}"></script>` +
+          `<link rel="stylesheet" href="${address("t3-shortcuts.css")[1]}">` +
+          '<script type="module" src="/assets/main.js"></script></head>',
+      );
       expect(yield* read("assets/main.js")).toBe(
         `(globalThis.t3ShortcutsThread=W,globalThis.t3ShortcutsDelete=${remove}`,
       );
       expect(yield* read("assets/t3-shortcuts.js")).toContain("data-t3-shortcuts");
-      expect(yield* read("assets/t3-shortcuts.css")).toContain("⌘⌫");
+      expect(yield* read("assets/t3-shortcuts.css")).toContain("data-t3-shortcuts-answer");
     }),
   );
 
@@ -96,6 +109,7 @@ layer(NodeServices.layer)("publish", (it) => {
         expect(yield* build).toBe(true);
         expect(yield* read(".t3-shortcuts-version")).not.toBe(before);
         expect(yield* read("../t3-shortcuts-previous/.t3-shortcuts-version")).toBe(before);
+        expect(yield* read("../t3-shortcuts-previous/index.html")).not.toBe(yield* read("index.html"));
       }
     }),
   );
@@ -208,6 +222,52 @@ layer(NodeServices.layer)("publish", (it) => {
         expect(yield* read("assets/keys.js")).toContain("t3ShortcutsKey");
         expect(yield* read("assets/model.js")).toBe(`${modelName};${modelName}`);
       }),
+  );
+
+  it.effect("shows the number of each thread all the time, and while the model picker is open only when T3 does", () =>
+    Effect.gen(function* () {
+      const { build, read } = yield* setup;
+      yield* build;
+      const code = yield* read("assets/sidebar.js");
+      const isShown = (state: { held: boolean; modelPickerOpen: boolean }): unknown =>
+        runInNewContext(`${code};r()`, {
+          YX: { getSnapshot: () => state.held },
+          bX: { getSnapshot: () => state },
+          Ime: () => false,
+          JH: ({ held }: typeof state, keybindings: string) => held && keybindings === "yours",
+          JX: (thread: string) => ({ modelPickerOpen: thread === "open" && state.modelPickerOpen }),
+          navigator: { platform: "MacIntel" },
+          e: "yours",
+          t: "open",
+        });
+      expect(isShown({ held: false, modelPickerOpen: false })).toBe(true);
+      expect(isShown({ held: false, modelPickerOpen: true })).toBe(false);
+      expect(isShown({ held: true, modelPickerOpen: true })).toBe(true);
+    }),
+  );
+
+  it.effect("adds the key to Delete in T3's menu of the open thread, while it works", () =>
+    Effect.gen(function* () {
+      const { build, read } = yield* setup;
+      yield* build;
+      const code = yield* read("assets/sidebar.js");
+      const items = [{ id: "pin" }, { id: "rename" }, { id: "delete" }];
+      const open = (menu: string, t3ShortcutsDeleteKey?: () => string | undefined): unknown =>
+        runInNewContext(`${code};JSON.stringify(${menu})`, {
+          items,
+          sF: { pin: "thread.pin" },
+          label: (command: string) => `the key of ${command}`,
+          t3ShortcutsDeleteKey,
+        });
+      const pin = { id: "pin", detail: "the key of thread.pin" };
+      expect(open("cF(items,label)", () => "⇧⌘⌫")).toBe(
+        JSON.stringify([pin, items[1], { id: "delete", detail: "⇧⌘⌫" }]),
+      );
+      expect(open("cF(items,label)", () => undefined)).toBe(JSON.stringify([pin, items[1], items[2]]));
+      expect(open("cF(items,label)")).toBe(JSON.stringify([pin, items[1], items[2]]));
+      // T3 gives the menu of another thread no keys.
+      expect(open("cF(items)", () => "⇧⌘⌫")).toBe(JSON.stringify(items));
+    }),
   );
 
   it.effect("never replaces a folder that is not a build of ours", () =>

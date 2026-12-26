@@ -44,6 +44,12 @@ const request = async (name: string, { accept = "", decline = "" } = {}) => {
 const hints = () =>
   [...document.querySelectorAll("[aria-keyshortcuts]")].map((button) => button.getAttribute("aria-keyshortcuts"));
 
+/** The keys that the buttons show, which are faint until `hints` has them. */
+const labels = () =>
+  [...document.querySelectorAll("[data-t3-shortcuts-answer]")].map((button) =>
+    button.getAttribute("data-t3-shortcuts-answer"),
+  );
+
 /** Returns whether T3 and the browser still get the key. */
 const press = (key: string, keys: KeyboardEventInit = {}, target = messageBox) => {
   heard = false;
@@ -132,7 +138,7 @@ describe.each([
     add();
     await request("one");
     await wait(1000);
-    expect(hints()).toStrictEqual([]);
+    expect([...labels(), ...hints()]).toStrictEqual([]);
     expect(press(key)).toBe(true);
     expect(answers).toStrictEqual([]);
   });
@@ -142,7 +148,7 @@ describe.each([
     await wait(1000);
     find(messageBox).textContent = "a long message";
     await wait(100);
-    expect(hints()).toStrictEqual([]);
+    expect([...labels(), ...hints()]).toStrictEqual([]);
     expect(press(key)).toBe(true);
     find(messageBox).textContent = "";
     expect(press(key)).toBe(true);
@@ -175,18 +181,24 @@ describe.each([
 });
 
 it.each([
-  ["MacIntel", ["Meta+Backspace", "Meta+Enter"]],
-  ["Win32", ["Control+Backspace", "Control+Enter"]],
-])("shows the keys on the buttons on %s", async (system, keys) => {
+  ["MacIntel", ["⌘⌫", "⌘↵"], ["Meta+Backspace", "Meta+Enter"]],
+  ["Win32", ["Ctrl+⌫", "Ctrl+↵"], ["Control+Backspace", "Control+Enter"]],
+])("shows the keys in the first frame on %s, and marks them once they work", async (system, faint, keys) => {
   platform.mockReturnValue(system);
   await request("one");
-  await wait(1000);
+  await wait(16);
+  expect(labels()).toStrictEqual(faint);
+  await wait(400);
+  expect(hints()).toStrictEqual([]);
+  await wait(200);
   expect(hints()).toStrictEqual(keys);
+  expect(labels()).toStrictEqual(faint);
 });
 
 it("leaves an answer with a warning to the mouse, but not the other one", async () => {
   await request("one", { accept: 'aria-description="This also allows every later command"' });
   await wait(1000);
+  expect(labels()).toStrictEqual(["⌘⌫"]);
   expect(hints()).toStrictEqual(["Meta+Backspace"]);
   expect(press("Enter")).toBe(true);
   expect(press("Backspace")).toBe(false);
