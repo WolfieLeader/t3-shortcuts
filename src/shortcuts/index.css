@@ -1,0 +1,38 @@
+[data-t3-shortcuts][aria-keyshortcuts]::after {
+  font-size: 0.9em;
+  opacity: 0.7;
+}
+
+[data-t3-shortcuts][aria-keyshortcuts="Meta+Enter"]::after {
+  content: "⌘↵";
+}
+
+[data-t3-shortcuts][aria-keyshortcuts="Control+Enter"]::after {
+  content: "Ctrl+↵";
+}
+
+[data-t3-shortcuts][aria-keyshortcuts="Meta+Backspace"]::after {
+  content: "⌘⌫";
+}
+
+[data-t3-shortcuts][aria-keyshortcuts="Control+Backspace"]::after {
+  content: "Ctrl+⌫";
+}
+
+[data-model-picker-effort] {
+  counter-reset: t3-shortcuts-level;
+}
+
+[data-effort-level] {
+  counter-increment: t3-shortcuts-level;
+}
+
+/* The levels that a key picks in effort.ts. The number is a part of the label, so nothing else in the row moves. */
+[data-slot="popover-popup"][data-open]:focus-within
+  [data-effort-level]:not(:disabled):nth-of-type(-n + 9)
+  > :first-child::after {
+  margin-inline-start: 0.5em;
+  font-size: 0.9em;
+  content: var(--t3-shortcuts-alt) counter(t3-shortcuts-level);
+  opacity: 0.7;
+}
