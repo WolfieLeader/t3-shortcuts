@@ -81,7 +81,7 @@ export const publish = Effect.fn("publish")(function* ({ base, dist, frontend }:
   const previous = `${frontend}-previous`;
   yield* versionIn(previous);
 
-  const files = yield* patchedFiles(base, dist);
+  const files = yield* patchedFiles(base, dist, version);
   const parent = path.dirname(frontend);
   yield* fs.makeDirectory(parent, { recursive: true });
   const stage = yield* fs.makeTempDirectoryScoped({ directory: parent, prefix: ".t3-shortcuts-stage-" });

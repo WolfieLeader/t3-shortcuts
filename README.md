@@ -50,7 +50,6 @@ npx t3-shortcuts
 1. In T3, choose **View → Use Custom Frontend…**
 2. Select the folder that the command printed.
 3. Choose **Trust and Use**.
-4. Close T3's window and open it again. Until then T3 keeps some of its old files.
 
 That is all: the shortcuts stay after each T3 update.
 
@@ -105,7 +104,6 @@ T3 loads only one custom frontend. If you also use [T3 Usage Sidebar](https://gi
 ## If Something Is Wrong 🩹
 
 - **T3 looks broken:** choose **Restore Bundled Frontend** in T3, or select the build before it, `~/.t3/frontends/t3-shortcuts-previous`.
-- **A key is missing, or an old one is still there:** close T3's window and open it again.
 - **Something is off after a T3 update:** run `npx t3-shortcuts@latest`.
 - **See what the background job did:** `~/.local/share/t3-shortcuts/update.log` on macOS, `journalctl --user -u t3-shortcuts` on Linux.
 - **Remove it:** `npx t3-shortcuts uninstall`. Then choose **Restore Bundled Frontend** in T3, or select the sidebar's own folder.

@@ -63,8 +63,15 @@ layer(NodeServices.layer)("publish", (it) => {
         `let t={disabled:l,"data-t3-shortcuts":e.decision+" "+r,${answer}},n=2;${menu}`,
       );
       const page = yield* read("index.html");
-      expect(page).toMatch(/^<head><script type="module" src="\/assets\/t3-shortcuts\.js">.*main\.js/);
-      expect(page).toContain("t3-shortcuts.css");
+      const version = /t3-shortcuts\.css\?v=(\w+)"/.exec(page)?.[1];
+      const address = (file: string): [string, string] => [`/assets/${file}`, `/assets/${file}?v=${version}`];
+      const imports = Object.fromEntries(["chat.js", "main.js", "sidebar.js"].map(address));
+      expect(page).toBe(
+        `<head><script type="importmap">${JSON.stringify({ imports })}</script>` +
+          `<script type="module" src="${address("t3-shortcuts.js")[1]}"></script>` +
+          `<link rel="stylesheet" href="${address("t3-shortcuts.css")[1]}">` +
+          '<script type="module" src="/assets/main.js"></script></head>',
+      );
       expect(yield* read("assets/main.js")).toBe(
         `(globalThis.t3ShortcutsThread=W,globalThis.t3ShortcutsDelete=${remove}`,
       );
@@ -102,6 +109,7 @@ layer(NodeServices.layer)("publish", (it) => {
         expect(yield* build).toBe(true);
         expect(yield* read(".t3-shortcuts-version")).not.toBe(before);
         expect(yield* read("../t3-shortcuts-previous/.t3-shortcuts-version")).toBe(before);
+        expect(yield* read("../t3-shortcuts-previous/index.html")).not.toBe(yield* read("index.html"));
       }
     }),
   );

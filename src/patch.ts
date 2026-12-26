@@ -98,8 +98,8 @@ const insert = Effect.fnUntraced(function* (
   return new Map(files).set(file, `${code.slice(0, match.index)}${text(match.groups ?? {})}${code.slice(match.index)}`);
 });
 
-/** The files of T3's web client that change, and the ones that are new. */
-export const patchedFiles = Effect.fn("patchedFiles")(function* (base: string, dist: string) {
+/** The files of T3's web client that change, and the ones that are new. `version` names the build. */
+export const patchedFiles = Effect.fn("patchedFiles")(function* (base: string, dist: string, version: string) {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const read = Effect.fnUntraced(function* (file: string) {
@@ -128,13 +128,21 @@ export const patchedFiles = Effect.fn("patchedFiles")(function* (base: string, d
         ),
       ),
   );
+  const changed = Object.fromEntries([...patched].filter(([file, code]) => code !== assets.get(file)));
+  // T3 loads the page again after a build, but the browser keeps the scripts it already has, unless their address is new.
+  // T3 Usage Sidebar adds a map as well. The first one wins, and this one is above it.
+  const address = (file: string) => `/${file}?v=${version.slice(0, 12)}`;
+  const imports = Object.fromEntries(Object.keys(changed).map((file) => [`/${file}`, address(file)]));
   const page = yield* insert(
     new Map([yield* read("index.html")]),
     pageStart,
-    () => `<script type="module" src="/assets/${script}"></script><link rel="stylesheet" href="/assets/${styles}">`,
+    () =>
+      `<script type="importmap">${JSON.stringify({ imports })}</script>` +
+      `<script type="module" src="${address(`assets/${script}`)}"></script>` +
+      `<link rel="stylesheet" href="${address(`assets/${styles}`)}">`,
   );
   return {
-    ...Object.fromEntries([...patched].filter(([file, code]) => code !== assets.get(file))),
+    ...changed,
     ...Object.fromEntries(page),
     [`assets/${script}`]: yield* fs.readFileString(path.join(dist, script)),
     [`assets/${styles}`]: yield* fs.readFileString(path.join(dist, styles)),
