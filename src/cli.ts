@@ -41,6 +41,8 @@ The shortcuts are ready, and they stay after each T3 update.
 In T3, choose View > Use Custom Frontend and select this folder:
 
   ${yield* folderToSelect}
+
+Then close T3's window and open it again.
 `);
 });
 

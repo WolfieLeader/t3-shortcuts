@@ -67,6 +67,37 @@
   }
 }
 
+/*
+ * The number of each thread. T3 shows it in place of the status or the time, while you hold Cmd. Here it is there all the
+ * time, so it is quiet and next to them: before the time of a settled thread, and at the end of the title in a card.
+ */
+[data-app-sidebar] [data-jump-hint] {
+  background: none;
+  opacity: 0.6;
+}
+
+[data-app-sidebar] span:has(> [data-jump-hint]) {
+  column-gap: 0.375rem;
+
+  > :not([data-jump-hint]) {
+    grid-column: 2;
+    visibility: visible;
+  }
+}
+
+:is([data-testid="sidebar-row-card"], [data-testid="sidebar-draft-row"]) {
+  & [data-jump-hint] {
+    position: absolute;
+    top: calc(100% + 0.25rem);
+    inset-inline-end: 0;
+    padding: 0;
+  }
+
+  &:has([data-jump-hint]) > div > :nth-child(2) {
+    padding-inline-end: 1.75rem;
+  }
+}
+
 /* Left of the word "Approval", over the free part of that line, so that nothing else moves. */
 [data-t3-shortcuts-next] {
   position: relative;

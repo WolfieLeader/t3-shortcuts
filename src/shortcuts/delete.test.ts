@@ -45,7 +45,12 @@ const press = (keys: KeyboardEventInit = {}, target = document.body) => {
   return heard;
 };
 
-const shown = () => find("[data-chat-thread-status-line]").getAttribute("data-t3-shortcuts-delete");
+/** The key next to "Settled", which is also the one in T3's menu. */
+const shown = () => {
+  const key = find("[data-chat-thread-status-line]").getAttribute("data-t3-shortcuts-delete");
+  expect(window.t3ShortcutsDeleteKey?.() ?? null).toBe(key);
+  return key;
+};
 
 beforeEach(async () => {
   platform.mockReturnValue("MacIntel");

@@ -19,6 +19,20 @@ const answerButton = /onClick:\(\)=>\{[^{}]*\((?<request>[$\w]+),(?<option>[$\w]
 const deleteThread =
   /(?<=\()[$\w]+=async\((?<target>[$\w]+),(?<title>[$\w]+)\)=>\{let (?<failure>[$\w]+)=[$\w]+\(\k<target>,[$\w]+\);if\(\k<failure>\)return \k<failure>;let [$\w]+=[$\w]+\(\),(?<found>[$\w]+)=(?<thread>[$\w]+)\(\k<target>\);if\([$\w]+&&[$\w]+\)\{let [$\w]+=\k<found>\?\.thread\.title\?\?\k<title>\?\?[$\w]+\(\k<target>\)\?\.title\?\?null,[$\w]+=await [$\w]+\(\(\)=>[$\w]+\.dialogs\.confirm\(\[[$\w]+\([$\w]+===null\?[$\w]+\(`Delete thread /g;
 
+/**
+ * Where T3's menu of a thread finds the key of an item: `label = command ? shortcutLabel(command) : null`. It has none
+ * for "Delete".
+ */
+const menuKey =
+  /(?<=let [$\w]+=[$\w]+\[(?<item>[$\w]+)\.id\],[$\w]+=)(?=[$\w]+\?[$\w]+\([$\w]+\):null;return [$\w]+\?\{\.\.\.\k<item>,detail:)/g;
+
+/**
+ * When T3 shows the number of each thread: after a moment of holding Cmd, `held.getSnapshot() && !switcherOpen() && …`.
+ * While the model picker is open, the numbers pick a model.
+ */
+const threadNumbers =
+  /(?<=\(\)=>)[$\w]+\.getSnapshot\(\)&&![$\w]+\(\)&&[$\w]+\([$\w]+\.getSnapshot\(\),[$\w]+,\{platform:navigator\.platform,context:(?<context>[$\w]+)\((?<thread>[$\w]+)\)\}\)/g;
+
 /** T3 has a tooltip for the model button, but not in the message box: `isComposerOwned ? <span> : <Tooltip>`. */
 const modelName = /(?<=\.isComposerOwned)\?\(0,[$\w]+\.jsx\)\(`span`,\{\.\.\./g;
 
@@ -39,6 +53,16 @@ const extras = [
     pattern: deleteThread,
     text: ({ thread }: Record<string, string>) =>
       `globalThis.t3ShortcutsThread=${thread},globalThis.t3ShortcutsDelete=`,
+  },
+  {
+    name: "the key next to Delete in T3's menu",
+    pattern: menuKey,
+    text: ({ item }: Record<string, string>) => `${item}.id==="delete"?globalThis.t3ShortcutsDeleteKey?.():`,
+  },
+  {
+    name: "the numbers of the threads",
+    pattern: threadNumbers,
+    text: ({ context, thread }: Record<string, string>) => `!${context}(${thread}).modelPickerOpen||`,
   },
   { name: "the key on hover for the model button", pattern: modelName, text: () => "&&false" },
   {
