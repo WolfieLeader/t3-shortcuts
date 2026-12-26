@@ -1,4 +1,6 @@
 #!/usr/bin/env node
+import process from "node:process";
+
 import * as NodeRuntime from "@effect/platform-node/NodeRuntime";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { Console, Effect, Option } from "effect";
@@ -9,6 +11,7 @@ import { ChildProcess, ChildProcessSpawner } from "effect/process";
 import manifest from "../package.json" with { type: "json" };
 import { installJob, removeJob } from "./job/index.ts";
 import { publish } from "./publish.ts";
+import { listRules, managedFolder } from "./rules.ts";
 import { findBase, frontendFolder, runInT3, windowsHome } from "./t3.ts";
 
 const dist = import.meta.dirname;
@@ -47,6 +50,8 @@ const uninstall = removeJob.pipe(
   Effect.andThen(Console.log("Removed the updates. In T3, choose View > Restore Bundled Frontend.")),
 );
 
+const rules = listRules({ project: process.cwd(), managed: managedFolder });
+
 /** A failed file operation says what went wrong in one line. Nobody needs its stack trace. */
 const command = <E, R>(name: string, description: string, effect: Effect.Effect<void, E | PlatformError, R>) =>
   Command.make(name, {}, () =>
@@ -56,6 +61,7 @@ const command = <E, R>(name: string, description: string, effect: Effect.Effect<
 command("t3-shortcuts", "Add more keyboard shortcuts to T3 Code, and keep them there after T3 updates.", install).pipe(
   Command.withSubcommands([
     command("update", "Add the shortcuts to the installed T3. The background job runs this.", update),
+    command("rules", "List the rules in Claude's settings that make it ask even in Full access.", rules),
     command("uninstall", "Stop the updates and remove their files.", uninstall),
   ]),
   Command.run({ version: manifest.version }),
