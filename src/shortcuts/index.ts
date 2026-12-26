@@ -1,5 +1,5 @@
 import { startAnswer } from "./answer.ts";
-import { startEffort } from "./effort.ts";
+import { startPicker } from "./picker.ts";
 
 startAnswer();
-startEffort();
+startPicker();
