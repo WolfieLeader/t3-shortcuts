@@ -6,6 +6,7 @@
 - **Delete a settled thread:** while it is open, `⌘ ⇧ Backspace` does what Delete does in T3's menu, and T3 asks first. The key is next to "Settled" above the message box.
 - **Pick the effort by number:** in the open model picker (`⌘ ⇧ M`), `⌥ 1` to `⌥ 9` pick a level, also while you search for a model. Outside macOS it is `Alt`. Each level shows its number.
 - **Pick the provider by number:** there, `⌥ ⇧ 1` to `⌥ ⇧ 9` pick your favorites or a provider. Each one shows its number.
+- **See T3's own keys on hover** where T3 doesn't show them: the model, Usage, Settle, Branch, and in the side panel Close tab, Refresh and the address.
 - **`npx t3-shortcuts rules` shows why Claude still asks in Full access:** it lists the `ask` rules in Claude's settings, and the file of each one. It only reads.
 
 ## 0.1.0

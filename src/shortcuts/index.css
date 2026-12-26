@@ -87,3 +87,15 @@
 [data-t3-shortcuts-delete]::after {
   content: "· " attr(data-t3-shortcuts-delete) " Delete";
 }
+
+/* The way T3 writes it: "Go back (⌘[)". hover.ts sets the key while it works. */
+[data-t3-shortcuts-key]::after {
+  content: " (" attr(data-t3-shortcuts-key) ")";
+}
+
+/* The patch gives the model button its tooltip, which T3 opens over the name of the model. This stretches it over the button. */
+[data-composer-shortcut] [data-chat-provider-model-picker-label]::before {
+  position: absolute;
+  inset: 0;
+  content: "";
+}

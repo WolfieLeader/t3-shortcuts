@@ -19,6 +19,19 @@ const answerButton = /onClick:\(\)=>\{[^{}]*\((?<request>[$\w]+),(?<option>[$\w]
 const deleteThread =
   /(?<=\()[$\w]+=async\((?<target>[$\w]+),(?<title>[$\w]+)\)=>\{let (?<failure>[$\w]+)=[$\w]+\(\k<target>,[$\w]+\);if\(\k<failure>\)return \k<failure>;let [$\w]+=[$\w]+\(\),(?<found>[$\w]+)=(?<thread>[$\w]+)\(\k<target>\);if\([$\w]+&&[$\w]+\)\{let [$\w]+=\k<found>\?\.thread\.title\?\?\k<title>\?\?[$\w]+\(\k<target>\)\?\.title\?\?null,[$\w]+=await [$\w]+\(\(\)=>[$\w]+\.dialogs\.confirm\(\[[$\w]+\([$\w]+===null\?[$\w]+\(`Delete thread /g;
 
+/** T3 has a tooltip for the model button, but not in the message box: `isComposerOwned ? <span> : <Tooltip>`. */
+const modelName = /(?<=\.isComposerOwned)\?\(0,[$\w]+\.jsx\)\(`span`,\{\.\.\./g;
+
+/** T3's label for the key of a command: `(keybindings, command, options) => { if (command === null) return null; …`. */
+const keyLabel =
+  /function (?<label>[$\w]+)\([$\w]+,(?<command>[$\w]+),(?<options>[$\w]+)\)\{if\(\k<command>===null\)return null;let [$\w]+=typeof \k<options>==`string`/g;
+
+/** Where T3 looks up a pressed key: `options.keybindings?.() ?? registry.get(keybindings), { …, ...focus(event) }`. */
+const keyLookup =
+  /function [$\w]+\([^()]*\)\{[^{}]*\{commands:[^{}]*\}[^{}]*\?\?(?<registry>[$\w]+)\.get\((?<keybindings>[$\w]+)\),\{[^.]*\.\.\.(?<focus>[$\w]+)\(/g;
+
+const keysOnHover = "the keys on hover for Usage, Settle, Refresh, Branch, the address and Close tab";
+
 /** These matter less than the answers, so one that T3 changed is left out. */
 const extras = [
   {
@@ -26,6 +39,18 @@ const extras = [
     pattern: deleteThread,
     text: ({ thread }: Record<string, string>) =>
       `globalThis.t3ShortcutsThread=${thread},globalThis.t3ShortcutsDelete=`,
+  },
+  { name: "the key on hover for the model button", pattern: modelName, text: () => "&&false" },
+  {
+    name: keysOnHover,
+    pattern: keyLabel,
+    text: ({ label }: Record<string, string>) => `globalThis.t3ShortcutsLabel=${label};`,
+  },
+  {
+    name: keysOnHover,
+    pattern: keyLookup,
+    text: ({ registry, keybindings, focus }: Record<string, string>) =>
+      `globalThis.t3ShortcutsKey=command=>globalThis.t3ShortcutsLabel?.(${registry}.get(${keybindings}),command,{context:${focus}({target:document.activeElement})});`,
   },
 ];
 

@@ -23,6 +23,7 @@
 - **Go to the next thread that waits for you** — `⌘ ⇧ Y`, then answer it
 - **Delete a settled thread** — `⌘ ⇧ Backspace`, and T3 asks first
 - **Pick the effort and the provider by number** — `⌘ ⇧ M`, then `⌥ 1` or `⌥ ⇧ 1`
+- **T3's own keys on hover** — on the model, Usage and Settle buttons, and a few more
 - **Always honest** — a key is shown only while it works
 - **Hard to press by accident** — a request has to be on screen for half a second first
 - **Works with [T3 Usage Sidebar](https://github.com/AdiY00/t3-usage-sidebar)** — one custom frontend has both
@@ -61,6 +62,8 @@ That is all: the shortcuts stay after each T3 update.
 | `⌘ ⇧ Backspace` | `Ctrl Shift Backspace` | Deletes the open thread if it is settled. T3 asks first, unless you turned that off in its settings |
 | `⌥ 1` to `⌥ 9` | `Alt 1` to `Alt 9` | Picks an effort level in the open model picker (`⌘ ⇧ M`) |
 | `⌥ ⇧ 1` to `⌥ ⇧ 9` | `Alt Shift 1` to `Alt Shift 9` | Picks a provider there. The first is your favorites |
+
+T3 has keys of its own, and shows most of them when you rest the mouse on a button. The shortcuts add the ones it leaves out: the model, Usage, Settle, Branch, and in the side panel Close tab, Refresh and the address. If you change a key in T3's settings, you see the new one.
 
 ## When a Key Does Nothing 🛡️
 
@@ -106,9 +109,9 @@ T3 loads only one custom frontend. If you also use [T3 Usage Sidebar](https://gi
 
 ## How It Works 🔧
 
-This is an unofficial patch. It copies T3's web client on your computer, changes three places in the copy, and writes the result as a [custom frontend](https://t3.codes/docs/custom-frontends). It marks the two buttons, gives the shortcuts T3's own way to delete a thread, and loads them. The installed app stays as it is.
+This is an unofficial patch. It copies T3's web client on your computer, changes a few places in the copy, and writes the result as a [custom frontend](https://t3.codes/docs/custom-frontends). It marks the two buttons, gives the shortcuts T3's own way to delete a thread and to look up a key, and loads them. The installed app stays as it is.
 
-If T3 changes the buttons, the patch stops and your current build stays. If it changes how it deletes a thread, only that key is left out. The background job (launchd or systemd) checks for a new T3 every five minutes. It never downloads anything.
+If T3 changes the buttons, the patch stops and your current build stays. If it changes one of the other places, only what needs that place is left out. The background job (launchd or systemd) checks for a new T3 every five minutes. It never downloads anything.
 
 ## Development 🛠️
 

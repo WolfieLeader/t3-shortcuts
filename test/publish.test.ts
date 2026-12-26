@@ -1,4 +1,5 @@
 import { join } from "node:path";
+import { runInNewContext } from "node:vm";
 
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { expect, layer } from "@effect/vitest";
@@ -15,6 +16,13 @@ const button = `t={disabled:l,${answer}},n=2`;
 const remove =
   "x=async(e,n)=>{let r=I(e,t);if(r)return r;let i=k(),a=W(e);if(c&&i){let r=a?.thread.title??n??B(e)?.title??null,o=await u(()=>i.dialogs.confirm([t(r===null?J(`Delete thread ";
 const menu = `f(M,{disabled:l,${answer},children:n})`;
+
+/** The places in T3 that the keys on hover need. The tooltip of the model button, and the label and the lookup of a key. */
+const modelName = "e.isComposerOwned?(0,Q.jsx)(`span`,{...ue,children:q}):(0,Q.jsx)(E,{label:oe,children:q})";
+const keyLabel =
+  "function UH(e,t,n){if(t===null)return null;let r=typeof n==`string`?{platform:n}:n;return e[t]+r.context.focus}";
+const keyLookup =
+  "function Tw(e,t){if(t.isComposing)return;let{commands:n,options:r}=e,i=rm(t,r.keybindings?.()??Y.get(Ci),{matchCommand:e=>n[e]!==void 0,readContext:()=>({...Sw(t),...r.context?.()})});return i}";
 
 const temporaryFolder = Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem;
@@ -151,6 +159,55 @@ layer(NodeServices.layer)("publish", (it) => {
         expect(yield* read(".t3-shortcuts-version")).toBe(current);
       }
     }),
+  );
+
+  it.effect("gives the shortcuts T3's own label for a key, and the model button T3's own tooltip", () =>
+    Effect.gen(function* () {
+      const { build, read, write } = yield* setup;
+      // T3 can move these places to other files, also to the file of the answer buttons.
+      yield* write("assets/chat.js", `let ${button};${menu};${keyLookup}`);
+      yield* write("assets/keys.js", keyLabel);
+      yield* write("assets/model.js", modelName);
+      const log = vi.fn<Console.Console["log"]>();
+      yield* build.pipe(Effect.provideService(Console.Console, { ...console, log }));
+      expect(log).not.toHaveBeenCalled();
+      expect(yield* read("assets/chat.js")).toContain('"data-t3-shortcuts"');
+      const [, lookup = ""] = (yield* read("assets/chat.js")).split(`${menu};`);
+      const page = {
+        Y: { get: (keybindings: string) => ({ "usage.open": `${keybindings} ⌘U in ` }) },
+        Ci: "yours:",
+        Sw: ({ target }: { target: string }) => ({ focus: target }),
+        document: { activeElement: "the terminal" },
+      };
+      expect(runInNewContext(`${yield* read("assets/keys.js")};${lookup};t3ShortcutsKey("usage.open")`, page)).toBe(
+        "yours: ⌘U in the terminal",
+      );
+      const model = {
+        e: { isComposerOwned: true },
+        ue: {},
+        q: "Opus",
+        oe: "Opus · ⇧⌘M",
+        E: "Tooltip",
+        Q: { jsx: (type: string, { label }: { label?: string }) => `${type}: ${label}` },
+      };
+      expect(runInNewContext(yield* read("assets/model.js"), model)).toBe("Tooltip: Opus · ⇧⌘M");
+    }),
+  );
+
+  it.effect(
+    "still adds the answers when T3 changed a place for the keys on hover, and says which keys are missing",
+    () =>
+      Effect.gen(function* () {
+        const { build, read, write } = yield* setup;
+        yield* write("assets/keys.js", `${keyLabel};${keyLookup}`);
+        yield* write("assets/model.js", `${modelName};${modelName}`);
+        const log = vi.fn<Console.Console["log"]>();
+        expect(yield* build.pipe(Effect.provideService(Console.Console, { ...console, log }))).toBe(true);
+        expect(log.mock.calls).toStrictEqual([[expect.stringContaining("the model button: 2 matches")]]);
+        expect(yield* read("assets/chat.js")).toContain('"data-t3-shortcuts"');
+        expect(yield* read("assets/keys.js")).toContain("t3ShortcutsKey");
+        expect(yield* read("assets/model.js")).toBe(`${modelName};${modelName}`);
+      }),
   );
 
   it.effect("never replaces a folder that is not a build of ours", () =>
