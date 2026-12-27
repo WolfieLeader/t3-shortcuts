@@ -45,6 +45,8 @@ const press = (keys: KeyboardEventInit = {}, target = document.body) => {
   return heard;
 };
 
+const unsettleKey = vi.fn<(command: string) => string | null | undefined>(() => "⇧⌘S");
+
 /** The key next to "Settled", which is also the one in T3's menu. */
 const shown = () => {
   const key = find("[data-chat-thread-status-line]").getAttribute("data-t3-shortcuts-delete");
@@ -52,12 +54,19 @@ const shown = () => {
   return key;
 };
 
+/** The key before Un-settle in the settled banner (attached to the separator so hovering Un-settle doesn't underline it). */
+const shownUnsettle = () =>
+  find("[data-chat-thread-status-line]")
+    .querySelector("[data-t3-shortcuts-unsettle]")
+    ?.getAttribute("data-t3-shortcuts-unsettle") ?? null;
+
 beforeEach(async () => {
   platform.mockReturnValue("MacIntel");
-  Object.assign(window, { t3ShortcutsThread: lookUp, t3ShortcutsDelete: remove });
+  unsettleKey.mockReset().mockReturnValue("⇧⌘S");
+  Object.assign(window, { t3ShortcutsThread: lookUp, t3ShortcutsDelete: remove, t3ShortcutsKey: unsettleKey });
   remove.mockReset().mockResolvedValue({ _tag: "Success" });
   alert.mockClear();
-  document.body.innerHTML = `<div data-chat-thread-status-line="true">Settled</div>
+  document.body.innerHTML = `<div data-chat-thread-status-line="true"><span>Settled</span><span>·</span><button type="button">Un-settle</button></div>
     <div contenteditable="true" data-testid="composer-editor"></div><input /><div data-terminal-owner></div>`;
   await open("/local/settled");
 });
@@ -146,5 +155,71 @@ describe("the hint", () => {
     platform.mockReturnValue(system);
     await open("/local/settled");
     expect(shown()).toBe(text);
+  });
+
+  it("shows T3's live key on Un-settle when the open thread is settled", async () => {
+    expect(shownUnsettle()).toBe("⇧⌘S");
+    // Un-settle still works while text is being written, unlike Delete.
+    find('[data-testid="composer-editor"]').textContent = "draft";
+    await open("/local/settled");
+    expect(shown()).toBeNull();
+    expect(shownUnsettle()).toBe("⇧⌘S");
+  });
+
+  it.each([
+    ["the thread is not settled (e.g. snoozed)", async () => open("/local/open")],
+    [
+      "a dialog is open",
+      async () => {
+        document.body.insertAdjacentHTML("beforeend", dialog);
+        await open("/local/settled");
+      },
+    ],
+    [
+      "the command palette is open",
+      async () => {
+        document.body.insertAdjacentHTML("beforeend", '<div data-slot="command-dialog-popup" data-open></div>');
+        await vi.advanceTimersByTimeAsync(200);
+      },
+    ],
+    [
+      "a menu or popover is open",
+      async () => {
+        document.body.insertAdjacentHTML("beforeend", '<div data-slot="popover-popup" data-open></div>');
+        await vi.advanceTimersByTimeAsync(200);
+      },
+    ],
+    [
+      "the Un-settle button becomes disabled (attribute-only change)",
+      async () => {
+        find("[data-chat-thread-status-line] button").setAttribute("disabled", "");
+        await vi.advanceTimersByTimeAsync(200);
+      },
+    ],
+    [
+      "the status line is for a snoozed thread",
+      async () => {
+        find("[data-chat-thread-status-line]").insertAdjacentHTML("afterbegin", '<svg class="lucide-clock"></svg>');
+        await vi.advanceTimersByTimeAsync(200);
+      },
+    ],
+    [
+      "thread.settle has no active key",
+      async () => {
+        unsettleKey.mockReturnValue(null);
+        await open("/local/settled");
+      },
+    ],
+  ])("hides the Un-settle key when %s", async (_, change) => {
+    await change();
+    expect(shownUnsettle()).toBeNull();
+  });
+
+  it("updates Un-settle when focus moves into the terminal", async () => {
+    expect(shownUnsettle()).toBe("⇧⌘S");
+    unsettleKey.mockReturnValue(null);
+    find("[data-terminal-owner]").dispatchEvent(new FocusEvent("focusin", { bubbles: true }));
+    await vi.advanceTimersByTimeAsync(200);
+    expect(shownUnsettle()).toBeNull();
   });
 });

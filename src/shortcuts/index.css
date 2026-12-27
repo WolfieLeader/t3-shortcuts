@@ -57,6 +57,48 @@
   }
 }
 
+/* Numbered permission modes and model option submenus. */
+[data-composer-permissions] {
+  counter-reset: t3-shortcuts-permission;
+}
+
+[data-composer-permissions] [role="menuitemradio"]:not(:disabled, [data-disabled], [aria-disabled="true"]) {
+  position: relative;
+  counter-increment: t3-shortcuts-permission;
+}
+
+:is([data-slot="popover-popup"], [data-slot="menu-popup"])[data-open]:focus-within
+  [data-composer-permissions]
+  [role="menuitemradio"]:not(:disabled, [data-disabled], [aria-disabled="true"]):nth-child(
+    -n + 9 of :not(:disabled, [data-disabled], [aria-disabled="true"])
+  )::after {
+  position: absolute;
+  top: 0.0625rem;
+  inset-inline-end: 0.1875rem;
+  font-size: 0.625rem;
+  line-height: 1;
+  content: var(--t3-shortcuts-only) counter(t3-shortcuts-permission);
+  opacity: 0.6;
+}
+
+[data-model-picker-option-menu] {
+  counter-reset: t3-shortcuts-option;
+}
+
+[data-model-picker-option-menu] [role="menuitemradio"]:not(:disabled, [data-disabled], [aria-disabled="true"]) {
+  counter-increment: t3-shortcuts-option;
+}
+
+:is([data-slot="popover-popup"], [data-slot="menu-popup"])[data-open][data-model-picker-option-menu]:focus-within
+  [role="menuitemradio"]:not(:disabled, [data-disabled], [aria-disabled="true"]):nth-child(
+    -n + 9 of :not(:disabled, [data-disabled], [aria-disabled="true"])
+  )::after {
+  margin-inline-start: 0.5em;
+  font-size: 0.9em;
+  content: var(--t3-shortcuts-only) counter(t3-shortcuts-option);
+  opacity: 0.7;
+}
+
 /*
  * The number of each thread. T3 shows it in place of the status or the time, while you hold Cmd. Here it is there all the
  * time, so it is quiet and next to them: before the time of a settled thread, and at the end of the title in a card.
@@ -107,6 +149,30 @@
 
 [data-t3-shortcuts-delete]::after {
   content: "· " attr(data-t3-shortcuts-delete) " Delete";
+}
+
+[data-t3-shortcuts-unsettle]::after {
+  content: " " attr(data-t3-shortcuts-unsettle);
+}
+
+/* Always-visible live shortcut hints on composer controls. */
+[data-t3-shortcuts-inline]::after {
+  flex-shrink: 0;
+  margin-inline-start: 0.375rem;
+  font-size: 0.85em;
+  opacity: 0.6;
+  content: attr(data-t3-shortcuts-inline);
+}
+
+/* The dictation button is a fixed square icon button; widen it neatly to fit its key. */
+[data-t3-shortcuts-inline]:has(svg.lucide-mic, svg.text-destructive rect) {
+  width: auto;
+  gap: 0.25rem;
+  padding-inline: 0.375rem;
+
+  &::after {
+    margin-inline-start: 0;
+  }
 }
 
 /* The way T3 writes it: "Go back (⌘[)". hover.ts sets the key while it works. */

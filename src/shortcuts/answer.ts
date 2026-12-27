@@ -21,7 +21,7 @@ const keyOf = (button: HTMLButtonElement) => (answerOf(button).startsWith("accep
 
 const labelOf = (button: HTMLButtonElement) => `${isMac() ? "⌘" : "Ctrl+"}${keyOf(button) === "Enter" ? "↵" : "⌫"}`;
 
-const isVisible = (button: HTMLButtonElement) => {
+export const isVisible = (button: Element) => {
   const { left, top, width, height } = button.getBoundingClientRect();
   return button.contains(document.elementFromPoint(left + width / 2, top + height / 2));
 };

@@ -58,6 +58,21 @@ const page = `
   <div data-slot="composer-shell">
     <button id="branch" data-slot="combobox-trigger" aria-label="Branch: main"><svg class="lucide lucide-git-branch"></svg></button>
     <button id="permissions" aria-label="Permissions"><svg class="lucide lucide-lock"></svg></button>
+    <button id="model" data-chat-provider-model-picker="true"><span data-chat-provider-model-picker-label="true">Neon High</span></button>
+    <button id="mic" aria-label="Start voice input"><svg class="lucide lucide-mic"></svg></button>
+    <button id="mode" data-composer-shortcut="composer.mode" aria-label="Permissions: Full access"><span data-composer-control-label>Full access</span></button>
+    <button id="mode-icon" data-composer-shortcut="composer.mode" aria-label="Permissions: Full access"><span data-composer-control-label class="sr-only">Full access</span></button>
+    <div data-composer-block-icon-only="true"><button id="mode-collapsed" data-composer-shortcut="composer.mode" aria-label="Permissions: Full access"><span data-composer-control-label>Full access</span></button></div>
+    <button id="more-controls" data-composer-shortcut="composer.mode" aria-label="More composer controls"><svg class="lucide lucide-ellipsis"></svg></button>
+    <button id="mode-context" data-composer-context-control="true" aria-label="Permissions: Full access"><span>Full access</span></button>
+  </div>
+  <div data-side-chat-pane="side-1">
+    <div data-slot="composer-shell">
+      <button id="side-model" data-chat-provider-model-picker="true"><span data-chat-provider-model-picker-label="true">Neon High</span></button>
+    </div>
+  </div>
+  <div data-slot="popover-popup" data-open>
+    <button id="picker-mode" data-composer-permissions-trigger="true" aria-label="Permissions: Full access">Full access</button>
   </div>
   <div id="details"><button id="branch-in-details" data-slot="combobox-trigger" aria-label="Branch: main"><svg class="lucide lucide-git-branch"></svg></button></div>
   <div data-active-tab="true">
@@ -80,6 +95,9 @@ beforeEach(() => {
     "usage.open": "⌘U",
     "thread.settle": "⇧⌘S",
     "composer.branch": "⇧⌘G",
+    "modelPicker.toggle": "⇧⌘M",
+    "composer.dictation": "⇧⌘D",
+    "composer.mode": "⇧⌘A",
     "preview.refresh": "⌘R",
     "preview.focusUrl": "⌘L",
     "rightPanel.close": "⌘W",
@@ -187,9 +205,51 @@ describe("a button without a tooltip", () => {
   });
 });
 
+describe("inline composer keys", () => {
+  const inline = (selector: string) => find(selector).getAttribute("data-t3-shortcuts-inline");
+
+  it("shows live keys on the main model picker, microphone, and visible permission pills only", async () => {
+    await wait(100);
+    expect(inline("#model")).toBe("⇧⌘M");
+    expect(inline("#mic")).toBe("⇧⌘D");
+    expect(inline("#mode")).toBe("⇧⌘A");
+    expect(inline("#mode-context")).toBe("⇧⌘A");
+    expect(inline("#picker-mode")).toBe("⇧⌘A");
+    // Collapsed/icon-only pills, overflow button, side-pane composer, and unrelated buttons stay clean.
+    expect(inline("#mode-icon")).toBeNull();
+    expect(inline("#mode-collapsed")).toBeNull();
+    expect(inline("#more-controls")).toBeNull();
+    expect(inline("#side-model")).toBeNull();
+    expect(inline("#permissions")).toBeNull();
+  });
+
+  it("hides inline keys when disabled, when a dialog or command palette is open, or when focus enters the terminal", async () => {
+    await wait(100);
+    find("#mic").setAttribute("aria-disabled", "true");
+    await wait(100);
+    expect(inline("#mic")).toBeNull();
+
+    keys["modelPicker.toggle"] = null;
+    keys["composer.mode"] = null;
+    document.body.dispatchEvent(new FocusEvent("focusin", { bubbles: true }));
+    expect(inline("#model")).toBeNull();
+    expect(inline("#picker-mode")).toBeNull();
+
+    keys["modelPicker.toggle"] = "⌥⌘M";
+    document.body.dispatchEvent(new FocusEvent("focusout", { bubbles: true }));
+    expect(inline("#model")).toBe("⌥⌘M");
+
+    document.body.insertAdjacentHTML("beforeend", '<div data-slot="command-dialog-popup" data-open></div>');
+    await wait(100);
+    expect(inline("#model")).toBeNull();
+  });
+});
+
 it("changes nothing when the patch found no keys in T3", async () => {
   delete window.t3ShortcutsKey;
   await openTooltip("#usage");
+  await wait(100);
   expect(shownKey()).toBeNull();
   expect(hover("#branch")).toBeNull();
+  expect(find("#model").getAttribute("data-t3-shortcuts-inline")).toBeNull();
 });
