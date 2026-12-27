@@ -16,13 +16,17 @@ declare global {
 /** T3 writes "Settled 2h ago · Un-settle" there, first for the open thread and then for one in a side panel. */
 const statusLine = "[data-chat-thread-status-line]";
 const hint = "data-t3-shortcuts-delete";
+const unsettleHint = "data-t3-shortcuts-unsettle";
 
-const findSettled = () => {
-  if (hasMessage() || document.querySelector(openDialog) !== null) return undefined;
+/** Whether the open thread is settled and no modal dialog blocks thread shortcuts. */
+const isSettled = () => {
+  if (document.querySelector(openDialog) !== null) return undefined;
   const target = readAddress();
   const found = target && window.t3ShortcutsThread?.(target);
   return found?.thread.settledOverride === "settled" ? target : undefined;
 };
+
+const findSettled = () => (hasMessage() ? undefined : isSettled());
 
 /** The key, while it works. */
 const readKey = () => findSettled() && (isMac() ? "⇧⌘⌫" : "Ctrl+Shift+⌫");
@@ -41,10 +45,22 @@ export const startDelete = () => {
     const key = readKey();
     if (key === undefined) line?.removeAttribute(hint);
     else line?.setAttribute(hint, key);
+
+    const button = line?.querySelector<HTMLButtonElement>("button:not(:disabled)") ?? null;
+    const unsettleKey = isSettled() !== undefined && button !== null ? window.t3ShortcutsKey?.("thread.settle") : null;
+    for (const shown of document.querySelectorAll(`[${unsettleHint}]`)) {
+      if (shown !== button || !unsettleKey) shown.removeAttribute(unsettleHint);
+    }
+    if (unsettleKey && button !== null && button.getAttribute(unsettleHint) !== unsettleKey) {
+      button.setAttribute(unsettleHint, unsettleKey);
+    }
   };
-  new MutationObserver(() => {
+  const schedule = () => {
     timer ??= window.setTimeout(update, 100);
-  }).observe(document.body, { childList: true, subtree: true });
+  };
+  new MutationObserver(schedule).observe(document.body, { childList: true, subtree: true });
+  document.addEventListener("focusin", schedule, { capture: true });
+  document.addEventListener("focusout", schedule, { capture: true });
 
   window.addEventListener(
     "keydown",

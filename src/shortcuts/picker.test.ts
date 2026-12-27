@@ -153,6 +153,101 @@ describe("Option, Shift and a number", () => {
   });
 });
 
+describe("permissions and option menus", () => {
+  const openPermissions = ({ off = [] as readonly string[], state = "data-open" } = {}) => {
+    const popup = document.createElement("div");
+    popup.innerHTML = `<div data-slot="menu-popup" ${state}>
+      <div data-composer-permissions="true">
+        <div role="radiogroup">
+          ${["Approval required", "Auto-accept edits", "Auto", "Full access"]
+            .map(
+              (label) =>
+                `<div role="menuitemradio" tabindex="0" ${off.includes(label) ? 'data-disabled="" aria-disabled="true"' : ""}>${label}</div>`,
+            )
+            .join("")}
+        </div>
+      </div>
+    </div>`;
+    popup.addEventListener("click", ({ target }) => {
+      if (target instanceof HTMLElement && target.getAttribute("role") === "menuitemradio") {
+        picks.push(target.textContent);
+      }
+    });
+    document.body.append(popup);
+    popup.querySelector<HTMLElement>('[role="menuitemradio"]:not([data-disabled])')?.focus();
+  };
+
+  it("picks permission modes with both bare numbers and Option+number, skipping disabled ones", () => {
+    openPermissions({ off: ["Auto-accept edits"] });
+    expect(press("Digit2", { altKey: false })).toBe(false);
+    expect(press("Digit3", { altKey: true })).toBe(false);
+    expect(picks).toStrictEqual(["Auto", "Full access"]);
+  });
+
+  it("picks model option submenu items with both bare numbers and Option+number", () => {
+    const popup = document.createElement("div");
+    popup.innerHTML = `<div data-slot="menu-popup" data-open data-model-picker-option-menu="true">
+      <div role="menuitemradio" tabindex="0">Standard</div>
+      <div role="menuitemradio" tabindex="0">Priority</div>
+    </div>`;
+    popup.addEventListener("click", ({ target }) => {
+      if (target instanceof HTMLElement && target.getAttribute("role") === "menuitemradio") {
+        picks.push(target.textContent);
+      }
+    });
+    document.body.append(popup);
+    popup.querySelector<HTMLElement>('[role="menuitemradio"]')?.focus();
+    expect(press("Digit2", { altKey: false })).toBe(false);
+    expect(press("Digit1", { altKey: true })).toBe(false);
+    expect(picks).toStrictEqual(["Priority", "Standard"]);
+  });
+
+  it("also picks effort levels with bare numbers when focus is on a level instead of search", () => {
+    openPicker(["Low", "Medium", "High"]);
+    find('[data-effort-level="High"]').focus();
+    expect(press("Digit2", { altKey: false })).toBe(false);
+    expect(picks).toStrictEqual(["Medium"]);
+  });
+});
+
+describe("question options with Option and a number", () => {
+  const openQuestion = (options: readonly string[], { disabled = false } = {}) => {
+    const card = document.createElement("div");
+    card.innerHTML = `<div data-pending-user-input-options="${options.length}">
+      <div role="group">
+        ${options.map((label) => `<div><button type="button" ${disabled ? "disabled" : ""}>${label}</button></div>`).join("")}
+      </div>
+    </div>`;
+    card.addEventListener("click", ({ target }) => {
+      if (target instanceof HTMLButtonElement) picks.push(target.textContent);
+    });
+    document.body.append(card);
+    card.querySelector("button")?.focus();
+  };
+
+  it("keeps Option+number working after focus leaves the composer for the question card", () => {
+    openQuestion(["First", "Second", "Third"]);
+    expect(press("Digit2", { key: "™" })).toBe(false);
+    expect(picks).toStrictEqual(["Second"]);
+  });
+
+  it("leaves Option+number to T3 when focus is in the composer or terminal, or a dialog is open", () => {
+    openQuestion(["First", "Second"]);
+    find('[data-testid="composer-editor"]').focus();
+    expect(press("Digit1")).toBe(true);
+    expect(picks).toStrictEqual([]);
+
+    document.body.insertAdjacentHTML("beforeend", '<div data-terminal-owner tabindex="0"></div>');
+    find("[data-terminal-owner]").focus();
+    expect(press("Digit1")).toBe(true);
+
+    document.body.insertAdjacentHTML("beforeend", '<div data-slot="dialog-popup" data-open></div>');
+    find("[data-pending-user-input-options] button").focus();
+    expect(press("Digit1")).toBe(true);
+    expect(picks).toStrictEqual([]);
+  });
+});
+
 it.each([
   ["MacIntel", '"⌥"'],
   ["Win32", '"Alt+"'],
@@ -214,7 +309,7 @@ describe("the numbers", async () => {
 
   it("need what only this window has, as the keys don't work in a thread's own window", () => {
     const numbers = css.match(/content: .*counter\(.*/g);
-    expect(numbers).toHaveLength(3);
+    expect(numbers).toHaveLength(5);
     for (const number of numbers ?? []) expect(number).toMatch(/^content: var\(--t3-shortcuts-(?:alt|only)\) /);
   });
 });

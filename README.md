@@ -21,10 +21,10 @@
 
 - **Approve and decline by key** — `⌘ Enter` and `⌘ Backspace`, or `Ctrl` on Windows and Linux
 - **Go to the next thread that waits for you** — `⌘ ⇧ Y`, then answer it
-- **Delete a settled thread** — `⌘ ⇧ Backspace`, and T3 asks first
-- **Pick the effort and the provider by number** — `⌘ ⇧ M`, then `⌥ 1` or `⌥ ⇧ 1`
+- **Delete or un-settle a settled thread** — `⌘ ⇧ Backspace` deletes (T3 asks first), and `Un-settle` shows its key next to it
+- **Pick effort, provider, permissions and options by number** — `⌘ ⇧ M`, then `⌥ 1` or `⌥ ⇧ 1`; `1`–`9` or `⌥ 1`–`⌥ 9` in option and permissions menus; `⌥ 1`–`⌥ 9` stays working across multiple-choice questions even after focus leaves the message box
 - **See the number of each thread** — `⌘ 1` to `⌘ 9`, without holding `⌘`
-- **T3's own keys on hover** — on the model, Usage and Settle buttons, and a few more
+- **T3's own keys on buttons and on hover** — always visible on the model, voice, permissions and Un-settle buttons, plus on hover for Usage, Settle, Branch and more
 - **Always honest** — a key is shown only while it works, and faint until it does
 - **Hard to press by accident** — a request has to be on screen for half a second first
 - **Works with [T3 Usage Sidebar](https://github.com/AdiY00/t3-usage-sidebar)** — one custom frontend has both
@@ -61,10 +61,11 @@ That is all: the shortcuts stay after each T3 update.
 | `⌘ Backspace` | `Ctrl Backspace` | Declines it |
 | `⌘ ⇧ Y` | `Ctrl Shift Y` | Opens the next thread that waits for an approval. The sidebar shows the key on that thread |
 | `⌘ ⇧ Backspace` | `Ctrl Shift Backspace` | Deletes the open thread if it is settled. T3 asks first, unless you turned that off in its settings |
-| `⌥ 1` to `⌥ 9` | `Alt 1` to `Alt 9` | Picks an effort level in the open model picker (`⌘ ⇧ M`) |
+| `⌥ 1` to `⌥ 9` | `Alt 1` to `Alt 9` | Picks an effort level in the open model picker (`⌘ ⇧ M`), an item in permissions or option menus, or an option in a multiple-choice question (even after focus leaves the message box) |
+| `1` to `9` | `1` to `9` | Also picks an item in permissions and option menus (and effort levels once focus leaves search) |
 | `⌥ ⇧ 1` to `⌥ ⇧ 9` | `Alt Shift 1` to `Alt Shift 9` | Picks a provider there. The first is your favorites |
 
-T3 has keys of its own, and shows most of them when you rest the mouse on a button. The shortcuts add the ones it leaves out: the model, Usage, Settle, Branch, and in the side panel Close tab, Refresh and the address. T3's menu of a settled thread shows the key next to Delete, and the sidebar shows the number of each thread all the time, not only while you hold `⌘`. If you change a key in T3's settings, you see the new one.
+T3 has keys of its own, and shows most of them only when you rest the mouse on a button. The shortcuts show T3's live keys directly on the model, voice, permissions (`Full access`) and `Un-settle` buttons while they work, and add hover keys for Usage, Settle, Branch, Close tab, Refresh and the address. T3's menu of a settled thread shows the key next to Delete, and the sidebar shows the number of each thread all the time, not only while you hold `⌘`. If you change a key in T3's settings, you see the new one.
 
 ## When a Key Does Nothing 🛡️
 

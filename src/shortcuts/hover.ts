@@ -1,5 +1,7 @@
-// Adds T3's own keys to the hover text of buttons that have a key and don't say so.
+// Adds T3's own keys to the hover text of buttons that have a key and don't say so,
+// and shows live inline keys on the main composer controls while they work.
 import { readAddress } from "./address.ts";
+import { openDialog } from "./next.ts";
 
 declare global {
   interface Window {
@@ -9,6 +11,20 @@ declare global {
 }
 
 const messageBox = '[data-slot="composer-shell"]';
+const inlineHint = "data-t3-shortcuts-inline";
+
+/** Composer controls that show T3's live key directly on the button while it works. */
+const inlineButtons = [
+  ["modelPicker.toggle", `${messageBox} button[data-chat-provider-model-picker="true"]:not(:disabled)`],
+  [
+    "composer.dictation",
+    `${messageBox} button:not(:disabled):not([aria-disabled="true"]):has(svg.lucide-mic, svg.text-destructive rect)`,
+  ],
+  [
+    "composer.mode",
+    `button[data-composer-permissions-trigger]:not(:disabled), ${messageBox} button[data-composer-shortcut="composer.mode"]:not(:disabled):not(:has([data-composer-control-label].sr-only)), ${messageBox} button[data-composer-context-control][aria-label^="Permissions:"]:not(:disabled)`,
+  ],
+] as const;
 
 /** Buttons with a tooltip. `index.css` adds the key to its text. */
 const withTooltip = [
@@ -58,6 +74,24 @@ const updateTitle = ({ target }: Event) => {
   else button.removeAttribute("title");
 };
 
+const updateInline = () => {
+  const blocked = document.querySelector(openDialog) !== null;
+  const active = new Map<Element, string>();
+  if (!blocked && window.t3ShortcutsKey !== undefined) {
+    for (const [command, selector] of inlineButtons) {
+      const key = window.t3ShortcutsKey(command);
+      if (!key) continue;
+      for (const button of document.querySelectorAll(selector)) active.set(button, key);
+    }
+  }
+  for (const shown of document.querySelectorAll(`[${inlineHint}]`)) {
+    if (!active.has(shown)) shown.removeAttribute(inlineHint);
+  }
+  for (const [button, key] of active) {
+    if (button.getAttribute(inlineHint) !== key) button.setAttribute(inlineHint, key);
+  }
+};
+
 export const startHover = () => {
   let timer: number | undefined;
   /** Keeps looking while a tooltip is open, because its key can stop working. */
@@ -67,11 +101,22 @@ export const startHover = () => {
     for (const tooltip of tooltips) updateTooltip(tooltip);
     timer = tooltips.length > 0 ? window.setTimeout(update, 100) : undefined;
   };
-  new MutationObserver(() => {
-    update();
-    // T3 can name a tooltip just before it adds it.
-    timer ??= window.setTimeout(update);
-  }).observe(document.body, { attributeFilter: ["aria-describedby"], subtree: true });
+  new MutationObserver((records) => {
+    updateInline();
+    if (records.some((record) => record.attributeName === "aria-describedby")) {
+      update();
+      // T3 can name a tooltip just before it adds it.
+      timer ??= window.setTimeout(update);
+    }
+  }).observe(document.body, {
+    childList: true,
+    subtree: true,
+    attributes: true,
+    attributeFilter: ["aria-describedby", "disabled", "aria-disabled", "data-open"],
+  });
 
+  updateInline();
+  document.addEventListener("focusin", updateInline, { capture: true });
+  document.addEventListener("focusout", updateInline, { capture: true });
   document.addEventListener("pointerover", updateTitle, { capture: true });
 };
