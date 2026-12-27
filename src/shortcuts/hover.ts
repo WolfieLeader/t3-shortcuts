@@ -22,9 +22,17 @@ const inlineButtons = [
   ],
   [
     "composer.mode",
-    `button[data-composer-permissions-trigger]:not(:disabled), ${messageBox} button[data-composer-shortcut="composer.mode"]:not(:disabled):not(:has([data-composer-control-label].sr-only)), ${messageBox} button[data-composer-context-control][aria-label^="Permissions:"]:not(:disabled)`,
+    [
+      "button[data-composer-permissions-trigger]:not(:disabled)",
+      `${messageBox} button[data-composer-shortcut="composer.mode"]:not(:disabled):has([data-composer-control-label]:not(.sr-only))`,
+      `${messageBox} button[data-composer-context-control][aria-label^="Permissions:"]:not(:disabled)`,
+    ].join(", "),
   ],
 ] as const;
+
+/** Excludes side-pane composers and icon-only collapsed composer blocks (happy-dom ignores complex `:not()` selectors). */
+const isEligibleInline = (button: Element) =>
+  button.closest('[data-side-chat-pane], [data-composer-block-icon-only="true"]') === null;
 
 /** Buttons with a tooltip. `index.css` adds the key to its text. */
 const withTooltip = [
@@ -81,7 +89,9 @@ const updateInline = () => {
     for (const [command, selector] of inlineButtons) {
       const key = window.t3ShortcutsKey(command);
       if (!key) continue;
-      for (const button of document.querySelectorAll(selector)) active.set(button, key);
+      for (const button of document.querySelectorAll(selector)) {
+        if (isEligibleInline(button)) active.set(button, key);
+      }
     }
   }
   for (const shown of document.querySelectorAll(`[${inlineHint}]`)) {
@@ -94,25 +104,34 @@ const updateInline = () => {
 
 export const startHover = () => {
   let timer: number | undefined;
-  /** Keeps looking while a tooltip is open, because its key can stop working. */
+  /** Keeps looking while a tooltip is open, because its key can stop working, and refreshes inline composer keys. */
   const update = () => {
     window.clearTimeout(timer);
+    updateInline();
     const tooltips = document.querySelectorAll('[data-slot="tooltip-popup"]');
     for (const tooltip of tooltips) updateTooltip(tooltip);
     timer = tooltips.length > 0 ? window.setTimeout(update, 100) : undefined;
   };
   new MutationObserver((records) => {
-    updateInline();
     if (records.some((record) => record.attributeName === "aria-describedby")) {
       update();
       // T3 can name a tooltip just before it adds it.
       timer ??= window.setTimeout(update);
+      return;
     }
+    timer ??= window.setTimeout(update, 100);
   }).observe(document.body, {
     childList: true,
     subtree: true,
     attributes: true,
-    attributeFilter: ["aria-describedby", "disabled", "aria-disabled", "data-open"],
+    attributeFilter: [
+      "aria-describedby",
+      "disabled",
+      "aria-disabled",
+      "data-open",
+      "data-ending-style",
+      "data-composer-block-icon-only",
+    ],
   });
 
   updateInline();

@@ -1,7 +1,7 @@
 // Deletes the open thread if it is settled: Cmd+Shift+Backspace, or Ctrl+Shift+Backspace outside macOS. T3 asks first.
 import { readAddress, type Target } from "./address.ts";
 import { hasMessage, hasModifier, isMac, isTypingElsewhere } from "./answer.ts";
-import { openDialog } from "./next.ts";
+import { openDialog, openOverlay } from "./next.ts";
 
 declare global {
   interface Window {
@@ -18,15 +18,15 @@ const statusLine = "[data-chat-thread-status-line]";
 const hint = "data-t3-shortcuts-delete";
 const unsettleHint = "data-t3-shortcuts-unsettle";
 
-/** Whether the open thread is settled and no modal dialog blocks thread shortcuts. */
-const isSettled = () => {
-  if (document.querySelector(openDialog) !== null) return undefined;
+/** Whether the open thread is settled and no overlay blocks T3's settle shortcut. */
+const isSettled = (blocker = openDialog) => {
+  if (document.querySelector(blocker) !== null) return undefined;
   const target = readAddress();
   const found = target && window.t3ShortcutsThread?.(target);
   return found?.thread.settledOverride === "settled" ? target : undefined;
 };
 
-const findSettled = () => (hasMessage() ? undefined : isSettled());
+const findSettled = () => (hasMessage() ? undefined : isSettled(openDialog));
 
 /** The key, while it works. */
 const readKey = () => findSettled() && (isMac() ? "⇧⌘⌫" : "Ctrl+Shift+⌫");
@@ -46,19 +46,29 @@ export const startDelete = () => {
     if (key === undefined) line?.removeAttribute(hint);
     else line?.setAttribute(hint, key);
 
-    const button = line?.querySelector<HTMLButtonElement>("button:not(:disabled)") ?? null;
-    const unsettleKey = isSettled() !== undefined && button !== null ? window.t3ShortcutsKey?.("thread.settle") : null;
+    const button =
+      line !== null && line.querySelector(".lucide-clock") === null
+        ? line.querySelector<HTMLButtonElement>("button:not(:disabled)")
+        : null;
+    const separator = button?.previousElementSibling instanceof HTMLElement ? button.previousElementSibling : button;
+    const unsettleKey =
+      isSettled(openOverlay) !== undefined && button !== null ? window.t3ShortcutsKey?.("thread.settle") : null;
     for (const shown of document.querySelectorAll(`[${unsettleHint}]`)) {
-      if (shown !== button || !unsettleKey) shown.removeAttribute(unsettleHint);
+      if (shown !== separator || !unsettleKey) shown.removeAttribute(unsettleHint);
     }
-    if (unsettleKey && button !== null && button.getAttribute(unsettleHint) !== unsettleKey) {
-      button.setAttribute(unsettleHint, unsettleKey);
+    if (unsettleKey && separator !== null && separator.getAttribute(unsettleHint) !== unsettleKey) {
+      separator.setAttribute(unsettleHint, unsettleKey);
     }
   };
   const schedule = () => {
     timer ??= window.setTimeout(update, 100);
   };
-  new MutationObserver(schedule).observe(document.body, { childList: true, subtree: true });
+  new MutationObserver(schedule).observe(document.body, {
+    childList: true,
+    subtree: true,
+    attributes: true,
+    attributeFilter: ["disabled", "data-open", "data-ending-style"],
+  });
   document.addEventListener("focusin", schedule, { capture: true });
   document.addEventListener("focusout", schedule, { capture: true });
 

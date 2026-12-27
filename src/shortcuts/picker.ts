@@ -3,7 +3,7 @@
 // In permissions and option menus (and once focus leaves search), bare 1-9 and Option+1-9 both work.
 // In question prompts, Option+1-9 keeps working even after focus leaves the composer.
 // Outside macOS, Option is Alt.
-import { isMac } from "./answer.ts";
+import { isMac, isVisible } from "./answer.ts";
 import { openDialog } from "./next.ts";
 
 /** T3's popovers and menus, such as the model picker, permissions menu, and model option menus. */
@@ -15,12 +15,12 @@ const menuOptions =
   ':is([data-composer-permissions], [data-model-picker-option-menu]) [role="menuitemradio"]:not(:disabled, [data-disabled], [aria-disabled="true"])';
 /** The favorites and each provider. T3 disables one that can't be used. */
 const providers = "[data-model-picker-provider] button:not(:disabled)";
-/** Enabled option buttons of an expanded multiple-choice question prompt. */
-const questionOptions = '[data-pending-user-input-options] [role="group"] button:not(:disabled)';
+/** Enabled option buttons of an expanded multiple-choice question prompt (excluding Markdown preview buttons). */
+const questionOptions = '[data-pending-user-input-options] [role="group"] > div > button:not(:disabled)';
 /** Typing fields where bare digits must enter text instead of picking an option. */
-const textInput = 'input, textarea, select, [contenteditable="true"]';
-/** Contexts where question Option+number must not fire (T3 handles the composer itself). */
-const outsideQuestion = `${textInput}, [data-testid="composer-editor"], [data-terminal-owner], [role="dialog"], [aria-modal="true"], [role="menu"], [role="combobox"], [data-slot$="popup"]`;
+const textInput = 'input, textarea, select, [role="textbox"], [contenteditable]:not([contenteditable="false"])';
+/** Contexts where question Option+number must not fire (T3 handles the composer itself and ignores side panes). */
+const outsideQuestion = `${textInput}, [data-testid="composer-editor"], [data-side-chat-pane], [data-terminal-owner], [role="dialog"], [aria-modal="true"], [role="menu"], [role="combobox"], [data-slot$="popup"]`;
 
 const hasAlt = (event: KeyboardEvent) => event.altKey && !event.metaKey && !event.ctrlKey && !event.isComposing;
 const hasNoModifier = (event: KeyboardEvent) =>
@@ -46,7 +46,7 @@ const findChoices = (event: KeyboardEvent): HTMLElement[] => {
 
   if (!alt || event.shiftKey) return [];
   if (element?.closest(outsideQuestion) !== null || document.querySelector(openDialog) !== null) return [];
-  return [...document.querySelectorAll<HTMLElement>(questionOptions)];
+  return [...document.querySelectorAll<HTMLElement>(questionOptions)].filter(isVisible);
 };
 
 export const startPicker = () => {

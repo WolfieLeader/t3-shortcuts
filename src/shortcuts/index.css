@@ -89,8 +89,7 @@
   counter-increment: t3-shortcuts-option;
 }
 
-:is([data-slot="popover-popup"], [data-slot="menu-popup"])[data-open]:focus-within
-  [data-model-picker-option-menu]
+:is([data-slot="popover-popup"], [data-slot="menu-popup"])[data-open][data-model-picker-option-menu]:focus-within
   [role="menuitemradio"]:not(:disabled, [data-disabled], [aria-disabled="true"]):nth-child(
     -n + 9 of :not(:disabled, [data-disabled], [aria-disabled="true"])
   )::after {
@@ -152,11 +151,8 @@
   content: "· " attr(data-t3-shortcuts-delete) " Delete";
 }
 
-[data-t3-shortcuts-unsettle]::before {
-  display: inline-block;
-  margin-inline-end: 0.3em;
-  text-decoration: none;
-  content: attr(data-t3-shortcuts-unsettle);
+[data-t3-shortcuts-unsettle]::after {
+  content: " " attr(data-t3-shortcuts-unsettle);
 }
 
 /* Always-visible live shortcut hints on composer controls. */

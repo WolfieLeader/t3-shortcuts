@@ -54,8 +54,11 @@ const shown = () => {
   return key;
 };
 
-/** The key on the Un-settle button in the settled banner. */
-const shownUnsettle = () => find("[data-chat-thread-status-line] button").getAttribute("data-t3-shortcuts-unsettle");
+/** The key before Un-settle in the settled banner (attached to the separator so hovering Un-settle doesn't underline it). */
+const shownUnsettle = () =>
+  find("[data-chat-thread-status-line]")
+    .querySelector("[data-t3-shortcuts-unsettle]")
+    ?.getAttribute("data-t3-shortcuts-unsettle") ?? null;
 
 beforeEach(async () => {
   platform.mockReturnValue("MacIntel");
@@ -173,10 +176,31 @@ describe("the hint", () => {
       },
     ],
     [
-      "the Un-settle button is disabled",
+      "the command palette is open",
+      async () => {
+        document.body.insertAdjacentHTML("beforeend", '<div data-slot="command-dialog-popup" data-open></div>');
+        await vi.advanceTimersByTimeAsync(200);
+      },
+    ],
+    [
+      "a menu or popover is open",
+      async () => {
+        document.body.insertAdjacentHTML("beforeend", '<div data-slot="popover-popup" data-open></div>');
+        await vi.advanceTimersByTimeAsync(200);
+      },
+    ],
+    [
+      "the Un-settle button becomes disabled (attribute-only change)",
       async () => {
         find("[data-chat-thread-status-line] button").setAttribute("disabled", "");
-        await open("/local/settled");
+        await vi.advanceTimersByTimeAsync(200);
+      },
+    ],
+    [
+      "the status line is for a snoozed thread",
+      async () => {
+        find("[data-chat-thread-status-line]").insertAdjacentHTML("afterbegin", '<svg class="lucide-clock"></svg>');
+        await vi.advanceTimersByTimeAsync(200);
       },
     ],
     [
