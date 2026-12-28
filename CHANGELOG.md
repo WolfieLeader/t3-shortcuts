@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.2.0
+
+Built for T3 Code 0.1.18.
+
+- **Works with T3 Code 0.1.18:** updated the delete-thread patch for 0.1.18's helper function while keeping compatibility with 0.1.17.
+- **Confirm T3's dialogs with the keyboard:** confirmation dialogs (such as "Delete thread …?") show `Esc` on Cancel and `⌘ Enter` (`Ctrl Enter` outside macOS) on Confirm, with a 500 ms safety delay so an accidental or early press does nothing.
+- **Stacked and scrollable approval banners:** when more than one approval request is on screen, keys target the focused card or stay with the first visible card instead of turning off everywhere, wait while an answered request is finishing, never cross from a side chat into the main thread, and hand off to the next card with a fresh 500 ms delay.
+- **Always-visible composer and Un-settle keys:** shows live shortcuts directly on the model picker, voice dictation, permissions mode, and Un-settle controls, and unifies number picking across permissions, model options, and question prompts.
+- **Instant window focus sync:** hints across all modules update immediately when the window gains or loses focus, and picker numbers stay active on the top open popup even when focus falls to the page body.
+- **Safer typing detection:** sees into shadow-root editors (such as T3's file editor), `contenteditable="plaintext-only"`, and `role="textbox"`, hides hints while typing elsewhere, and blocks approval keys while a modal dialog is open.
+
 ## 0.1.0
 
 The first release, built for T3 Code 0.1.17.
