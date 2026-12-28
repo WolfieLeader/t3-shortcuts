@@ -17,6 +17,12 @@
 
 ![An approval request with the keys on its Decline and Approve buttons](https://raw.githubusercontent.com/WolfieLeader/t3-shortcuts/main/assets/screenshot.png)
 
+<p align="center">
+  <img src="https://raw.githubusercontent.com/WolfieLeader/t3-shortcuts/main/assets/menu.png" width="230" alt="Thread context menu with keyboard shortcuts on every action and Copy thread ID at top level" />
+  &nbsp;&nbsp;
+  <img src="https://raw.githubusercontent.com/WolfieLeader/t3-shortcuts/main/assets/confirm.png" width="460" alt="Confirmation dialog showing Esc on Cancel and Command+Enter on Confirm" />
+</p>
+
 ## Highlights ✨
 
 - **Approve and decline by key** — `⌘ Enter` and `⌘ Backspace`, or `Ctrl` on Windows and Linux
