@@ -1,31 +1,22 @@
 // Answers T3's own questions, such as "Delete thread …?": Cmd+Enter confirms, or Ctrl+Enter outside macOS.
 // T3 itself cancels with Escape, and with Enter while Cancel has the focus. It usually starts there, but T3 starts some
 // questions on the other button, such as the one before an app update.
-import { delay, hasModifier, hint, isMac, isVisible, onWindowFocus } from "./answer.ts";
+import { hasModifier, hint, isMac, isVisible, onWindowFocus } from "./answer.ts";
 
 /** The patch marks the row with the two buttons. A question that fades out keeps its keys, so that it doesn't move. */
 const openRow = '[data-slot="alert-dialog-popup"][data-open] [data-t3-shortcuts-confirm]';
 const cancelButton = '[data-slot="alert-dialog-close"]';
 const confirmButton = `button:not(${cancelButton}, :disabled)`;
 
-const show = (button: Element | null, label: string, key: string, works: boolean) => {
+const show = (button: Element | null, label: string, key: string) => {
   button?.setAttribute(hint, label);
-  if (works) button?.setAttribute("aria-keyshortcuts", key);
-  else button?.removeAttribute("aria-keyshortcuts");
+  button?.setAttribute("aria-keyshortcuts", key);
 };
 
 export const startConfirm = () => {
-  /** The question on screen, and since when. T3 can use the same buttons for the next question. */
-  let asked: { popup: Element | null; text: string; since: number } = { popup: null, text: "", since: 0 };
-  const look = () => {
+  const findConfirm = () => {
     const rows = document.hasFocus() ? [...document.querySelectorAll(openRow)] : [];
-    const button = rows
-      .map((row) => row.querySelector<HTMLButtonElement>(confirmButton))
-      .find((it) => it && isVisible(it));
-    const popup = button?.closest('[data-slot="alert-dialog-popup"]') ?? null;
-    const text = popup?.textContent ?? "";
-    if (popup !== asked.popup || text !== asked.text) asked = { popup, text, since: performance.now() };
-    return { button, ready: performance.now() - asked.since >= delay };
+    return rows.map((row) => row.querySelector<HTMLButtonElement>(confirmButton)).find((it) => it && isVisible(it));
   };
 
   let frame: number | undefined;
@@ -34,12 +25,12 @@ export const startConfirm = () => {
   const update = () => {
     frame = undefined;
     window.clearTimeout(timer);
-    const { button, ready } = look();
+    const button = findConfirm();
     const rows = document.querySelectorAll(openRow);
     for (const row of rows) {
       if (button && row.contains(button)) {
-        show(row.querySelector(cancelButton), "Esc", "Escape", true);
-        show(button, isMac() ? "⌘↵" : "Ctrl+↵", `${isMac() ? "Meta" : "Control"}+Enter`, ready);
+        show(row.querySelector(cancelButton), "Esc", "Escape");
+        show(button, isMac() ? "⌘↵" : "Ctrl+↵", `${isMac() ? "Meta" : "Control"}+Enter`);
         continue;
       }
       for (const shown of row.querySelectorAll(`[${hint}]`)) {
@@ -67,14 +58,11 @@ export const startConfirm = () => {
     (event) => {
       if (event.key !== "Enter" || !hasModifier(event)) return;
       if (!event.repeat) {
-        const { button, ready } = look();
+        const button = findConfirm();
         held = button !== undefined;
-        if (ready) button?.click();
-        // The next question has to be on screen for the whole time again, even when it is the same one.
-        if (ready) asked = { popup: null, text: "", since: 0 };
+        button?.click();
       }
-      // Too early it does nothing: outside macOS, the browser would press the button with the focus. T3 must not see
-      // the repeats either, because it sends a message with this key.
+      // T3 must not see this press or its repeats while held, because it sends a message with this key.
       if (held) {
         event.preventDefault();
         event.stopImmediatePropagation();

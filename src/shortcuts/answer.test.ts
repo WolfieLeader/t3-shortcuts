@@ -60,13 +60,13 @@ const request = async (name: string, { accept = "", decline = "", parent = "main
 const hints = () =>
   [...document.querySelectorAll("[aria-keyshortcuts]")].map((button) => button.getAttribute("aria-keyshortcuts"));
 
-/** The keys that the buttons show, which are faint until `hints` has them. */
+/** The keys that the buttons show. */
 const labels = () =>
   [...document.querySelectorAll("[data-t3-shortcuts-answer]")].map((button) =>
     button.getAttribute("data-t3-shortcuts-answer"),
   );
 
-/** The answers whose buttons show a key, also a faint one. */
+/** The answers whose buttons show a key. */
 const shown = () =>
   [...document.querySelectorAll("[data-t3-shortcuts-answer]")].map((button) =>
     button.getAttribute("data-t3-shortcuts"),
@@ -115,47 +115,31 @@ describe.each([
     expect(answers).toStrictEqual([`${decision} one`]);
   });
 
-  it("ignores a request that has just appeared", async () => {
+  it("answers a request as soon as it appears", async () => {
     await request("one");
-    await wait(400);
-    expect(press(key)).toBe(true);
-    expect(answers).toStrictEqual([]);
-  });
-
-  it("waits again when T3 uses the same button for the next request", async () => {
-    await request("one");
-    await wait(1000);
-    find(`[data-t3-shortcuts^="${decision}"]`).setAttribute("data-t3-shortcuts", `${decision} two`);
-    expect(press(key)).toBe(true);
-    expect(answers).toStrictEqual([]);
-    await wait(1000);
     expect(press(key)).toBe(false);
-    expect(answers).toStrictEqual([`${decision} two`]);
+    expect(answers).toStrictEqual([`${decision} one`]);
   });
 
   it("answers one request per press, also when the key is held", async () => {
     await request("one");
-    await wait(1000);
     press(key);
     await request("two");
-    await wait(1000);
     expect(press(key, { repeat: true })).toBe(false);
     expect(answers).toStrictEqual([`${decision} one`]);
     press(key);
     expect(answers).toStrictEqual([`${decision} one`, `${decision} two`]);
   });
 
-  it("answers a stack of requests one by one, each after half a second", async () => {
+  it("answers a stack of requests one by one", async () => {
     for (const name of ["one", "two", "three"]) await request(name);
-    await wait(1000);
+    await wait(16);
     for (const [index, name] of ["one", "two", "three"].entries()) {
       expect(shown()).toStrictEqual([`decline ${name}`, `accept ${name}`]);
       expect(press(key)).toBe(false);
-      await wait(400);
-      expect(press(key)).toBe(true);
       expect(answers).toHaveLength(index + 1);
       expect(answers.at(-1)).toBe(`${decision} ${name}`);
-      await wait(600);
+      await wait(16);
     }
   });
 
@@ -165,22 +149,21 @@ describe.each([
   ])("leaves the key to T3 when there is %s to send", async (_, add) => {
     add();
     await request("one");
-    await wait(1000);
+    await wait(16);
     expect([...labels(), ...hints()]).toStrictEqual([]);
     expect(press(key)).toBe(true);
     expect(answers).toStrictEqual([]);
   });
 
-  it("waits again once the message box is empty", async () => {
+  it("works again as soon as the message box is empty", async () => {
     await request("one");
-    await wait(1000);
     find(messageBox).textContent = "a long message";
     await wait(100);
     expect([...labels(), ...hints()]).toStrictEqual([]);
     expect(press(key)).toBe(true);
     find(messageBox).textContent = "";
-    expect(press(key)).toBe(true);
-    expect(answers).toStrictEqual([]);
+    expect(press(key)).toBe(false);
+    expect(answers).toStrictEqual([`${decision} one`]);
   });
 
   it.each([
@@ -211,16 +194,12 @@ describe.each([
 it.each([
   ["MacIntel", ["⌘⌫", "⌘↵"], ["Meta+Backspace", "Meta+Enter"]],
   ["Win32", ["Ctrl+⌫", "Ctrl+↵"], ["Control+Backspace", "Control+Enter"]],
-])("shows the keys in the first frame on %s, and marks them once they work", async (system, faint, keys) => {
+])("shows and activates the keys in the first frame on %s", async (system, shownLabels, keys) => {
   platform.mockReturnValue(system);
   await request("one");
   await wait(16);
-  expect(labels()).toStrictEqual(faint);
-  await wait(400);
-  expect(hints()).toStrictEqual([]);
-  await wait(200);
+  expect(labels()).toStrictEqual(shownLabels);
   expect(hints()).toStrictEqual(keys);
-  expect(labels()).toStrictEqual(faint);
 });
 
 it("leaves an answer with a warning to the mouse, but not the other one", async () => {
@@ -255,32 +234,28 @@ describe("with more than one request", () => {
     expect(answers).toStrictEqual([]);
   });
 
-  it("means the first one on screen, and waits again after you scroll", async () => {
+  it("means the first one on screen after you scroll the previous one away", async () => {
     await request("one");
     await request("two");
-    await wait(1000);
+    await wait(16);
     find("#one").setAttribute("data-scrolled-away", "");
-    expect(press("Enter")).toBe(true);
     await wait(100);
     expect(shown()).toStrictEqual(["decline two", "accept two"]);
-    expect(press("Enter")).toBe(true);
-    await wait(1000);
     press("Enter");
     expect(answers).toStrictEqual(["accept two"]);
   });
 
   it("stays with the one that has the keys when a new one takes the first place", async () => {
     await request("one");
-    await wait(1000);
+    await wait(16);
     await request("two", { first: true });
-    expect(shown()).toStrictEqual(["decline one", "accept one"]);
-    await wait(1000);
+    await wait(16);
     expect(shown()).toStrictEqual(["decline one", "accept one"]);
     expect(press("Enter")).toBe(false);
     expect(answers).toStrictEqual(["accept one"]);
-    expect(press("Enter")).toBe(true);
-    await wait(1000);
-    press("Enter");
+    await wait(16);
+    expect(shown()).toStrictEqual(["decline two", "accept two"]);
+    expect(press("Enter")).toBe(false);
     expect(answers).toStrictEqual(["accept one", "accept two"]);
   });
 
@@ -288,7 +263,7 @@ describe("with more than one request", () => {
     await request("one");
     await request("two");
     find("#two code").focus();
-    await wait(1000);
+    await wait(16);
     find(messageBox).focus();
     await wait(100);
     press("Enter");
@@ -299,7 +274,7 @@ describe("with more than one request", () => {
     sending = 3000;
     await request("one");
     await request("two");
-    await wait(1000);
+    await wait(16);
     press("Enter");
     for (const time of [16, 100, 600, 1200]) {
       await wait(time);
@@ -309,22 +284,19 @@ describe("with more than one request", () => {
     expect(answers).toStrictEqual(["accept one"]);
     await wait(1200);
     expect(shown()).toStrictEqual(["decline two", "accept two"]);
-    expect(press("Enter")).toBe(true);
-    await wait(600);
-    press("Enter");
+    expect(press("Enter")).toBe(false);
     expect(answers).toStrictEqual(["accept one", "accept two"]);
   });
 
-  it("means the same one again, after half a second, when T3 could not send the answer", async () => {
+  it("means the same one again when T3 could not send the answer", async () => {
     sending = 60_000;
     await request("one");
     await request("two");
-    await wait(1000);
+    await wait(16);
     press("Enter");
-    await wait(1000);
+    await wait(100);
     for (const button of document.querySelectorAll<HTMLButtonElement>("#one button")) button.disabled = false;
-    expect(press("Enter")).toBe(true);
-    await wait(600);
+    await wait(100);
     expect(shown()).toStrictEqual(["decline one", "accept one"]);
     press("Enter");
     expect(answers).toStrictEqual(["accept one", "accept one"]);
@@ -385,15 +357,14 @@ describe("with more than one request", () => {
     expect(answers).toStrictEqual(["accept one"]);
   });
 
-  it("never answers one that didn't show the key, whatever moves", async () => {
+  it("never answers while a previous answer is still sending, whatever moves", async () => {
     // The same random numbers in each run, so that a failure repeats.
     let seed = 7;
     const random = (limit: number) => {
       seed = (seed * 48_271) % 2_147_483_647;
       return seed % limit;
     };
-    let target = { name: "", since: 0 };
-    const answered: { answer: string; shown: string; time: number }[] = [];
+    const answered: string[] = [];
     for (let step = 0; step < 4000; step += 1) {
       const cards = [...document.querySelectorAll<HTMLElement>("main section")];
       const card = cards[random(cards.length || 1)];
@@ -409,36 +380,23 @@ describe("with more than one request", () => {
         const before = answers.length;
         press(action < 6 ? "Enter" : "Backspace");
         const answer = answers[before]?.split(" ")[1];
-        // Only a key answers here, so while a button is off, T3 is still sending an answer.
-        if (answer)
-          answered.push({
-            answer: busy ? `${answer} too early` : answer,
-            shown: target.name,
-            time: performance.now() - target.since,
-          });
+        if (answer) answered.push(busy ? `${answer} too early` : answer);
       }
       await wait(20);
-      const name = shown()[0]?.split(" ")[1] ?? "";
-      if (name !== target.name) target = { name, since: performance.now() };
     }
     expect(answered.length).toBeGreaterThan(20);
-    expect(answered.filter(({ answer, shown: name }) => answer !== name)).toStrictEqual([]);
-    // The key is drawn up to 100 ms after it starts to count.
-    expect(Math.min(...answered.map(({ time }) => time))).toBeGreaterThanOrEqual(400);
+    expect(answered.filter((item) => item.endsWith("too early"))).toStrictEqual([]);
   });
 });
 
 it("shows the keys as soon as the window gets the focus, without a click, and hides them when it loses it", async () => {
   hasFocus.mockReturnValue(false);
   await request("one");
-  await wait(1000);
+  await wait(16);
   expect(labels()).toStrictEqual([]);
   hasFocus.mockReturnValue(true);
   window.dispatchEvent(new Event("focus"));
   expect(labels()).toStrictEqual(["⌘⌫", "⌘↵"]);
-  // The press that brought you here must not answer.
-  expect(press("Enter")).toBe(true);
-  await wait(600);
   expect(hints()).toStrictEqual(["Meta+Backspace", "Meta+Enter"]);
   hasFocus.mockReturnValue(false);
   window.dispatchEvent(new Event("blur"));
@@ -452,13 +410,11 @@ describe("while you type somewhere else", () => {
     ["rich text", () => addPlace("contenteditable", "")],
     ["plain text", () => addPlace("contenteditable", "plaintext-only")],
     ["T3's file editor, which is in a shadow root", addFileEditor],
-  ])("in %s, the keys are gone at once, and wait again after it", async (_, add) => {
+  ])("in %s, the keys are gone at once, and work again after leaving it", async (_, add) => {
     await request("one");
-    await wait(1000);
+    await wait(16);
     const place = add();
     place.focus();
-    expect([...labels(), ...hints()]).toStrictEqual([]);
-    await wait(1000);
     expect([...labels(), ...hints()]).toStrictEqual([]);
     for (const key of ["Enter", "Backspace"]) expect(pressIn(place, { key, metaKey: true })).toBe(true);
     expect(answers).toStrictEqual([]);
@@ -466,9 +422,7 @@ describe("while you type somewhere else", () => {
     find(messageBox).focus();
     await wait(16);
     expect(labels()).toStrictEqual(["⌘⌫", "⌘↵"]);
-    expect(press("Enter")).toBe(true);
-    expect(answers).toStrictEqual([]);
-    await wait(600);
+    expect(hints()).toStrictEqual(["Meta+Backspace", "Meta+Enter"]);
     press("Enter");
     expect(answers).toStrictEqual(["accept one"]);
   });
@@ -477,16 +431,16 @@ describe("while you type somewhere else", () => {
     find(messageBox).setAttribute("role", "textbox");
     find(messageBox).focus();
     await request("one");
-    await wait(1000);
+    await wait(16);
     expect(hints()).toStrictEqual(["Meta+Backspace", "Meta+Enter"]);
     press("Enter");
     expect(answers).toStrictEqual(["accept one"]);
   });
 });
 
-it("confirms a question of T3 before a request, which waits until the question is gone", async () => {
+it("confirms a question of T3 before a request, which stays blocked until the question is gone", async () => {
   await request("one");
-  await wait(1000);
+  await wait(16);
   const confirmed = vi.fn<() => void>();
   document.body.insertAdjacentHTML(
     "beforeend",
@@ -495,23 +449,17 @@ it("confirms a question of T3 before a request, which waits until the question i
     </div>`,
   );
   find("#confirm").addEventListener("click", confirmed);
-  // At once, before anything is drawn again.
-  expect(press("Enter")).toBe(false);
   expect(press("Backspace")).toBe(true);
-  expect(confirmed).not.toHaveBeenCalled();
-  await wait(600);
-  expect(shown()).toStrictEqual([null, null]);
-  expect(document.querySelectorAll("section [data-t3-shortcuts-answer]")).toHaveLength(0);
   expect(press("Enter")).toBe(false);
   expect(confirmed).toHaveBeenCalledTimes(1);
+  expect(answers).toStrictEqual([]);
   // It fades out.
   find("[data-open]").setAttribute("data-ending-style", "");
   find("[data-open]").removeAttribute("data-open");
-  await wait(600);
   expect(press("Enter")).toBe(true);
   expect(answers).toStrictEqual([]);
   find("[data-ending-style]").remove();
-  await wait(600);
+  await wait(16);
   press("Enter");
   expect(answers).toStrictEqual(["accept one"]);
 });

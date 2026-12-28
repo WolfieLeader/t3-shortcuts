@@ -10,9 +10,6 @@ const sendButton = '[data-chat-composer-form] [type="submit"]:not([disabled])';
 const requestCard = '[data-v2-item-type="approval_request"], section';
 const sidePane = "[data-side-chat-pane]";
 
-/** How long a request has to be on screen, so that a key pressed for something else never answers it. */
-export const delay = 500;
-
 export const isMac = () => navigator.platform.startsWith("Mac");
 
 const findAll = (selector: string) => [...document.querySelectorAll<HTMLButtonElement>(selector)];
@@ -99,29 +96,20 @@ export const startAnswer = () => {
     );
   };
 
-  /** Since when a key can give each answer. T3 can use the same button for the next request. */
-  let since = new Map<string, number>();
-  const look = () => {
-    const now = performance.now();
-    const buttons = findButtons();
-    since = new Map(buttons.map((button) => [answerOf(button), since.get(answerOf(button)) ?? now]));
-    return { buttons, ready: buttons.filter((button) => now - (since.get(answerOf(button)) ?? now) >= delay) };
-  };
-
   let frame: number | undefined;
   let timer: number | undefined;
-  /** Shows the key on each button, faint until it works, and keeps looking for as long as T3 shows a request. */
+  /** Shows the key on each button while it works, and keeps looking for as long as T3 shows a request. */
   const update = () => {
     frame = undefined;
     window.clearTimeout(timer);
-    const { buttons, ready } = look();
+    const buttons = findButtons();
     const all = findAll(answerButtons);
     for (const button of all) {
-      if (buttons.includes(button)) button.setAttribute(hint, labelOf(button));
-      else button.removeAttribute(hint);
-      if (ready.includes(button)) {
+      if (buttons.includes(button)) {
+        button.setAttribute(hint, labelOf(button));
         button.setAttribute("aria-keyshortcuts", `${isMac() ? "Meta" : "Control"}+${keyOf(button)}`);
       } else {
+        button.removeAttribute(hint);
         button.removeAttribute("aria-keyshortcuts");
       }
     }
@@ -131,13 +119,7 @@ export const startAnswer = () => {
   const schedule = () => {
     frame ??= window.requestAnimationFrame(update);
   };
-  let page = location.href;
-  new MutationObserver(() => {
-    // Another thread, and back within a moment: its request has to be on screen for the whole time again.
-    if (location.href !== page) since = new Map();
-    page = location.href;
-    schedule();
-  }).observe(document.body, { childList: true, subtree: true });
+  new MutationObserver(schedule).observe(document.body, { childList: true, subtree: true });
   document.addEventListener("focusin", update, { capture: true });
   // The focus is nowhere until `focusin`, so this waits to see where it goes.
   document.addEventListener("focusout", schedule, { capture: true });
@@ -151,12 +133,10 @@ export const startAnswer = () => {
       if (!event.repeat) {
         const button = isTypingElsewhere(targetOf(event))
           ? undefined
-          : look().ready.find((ready) => keyOf(ready) === event.key);
+          : findButtons().find((ready) => keyOf(ready) === event.key);
         answered = button !== undefined;
         if (button) {
           answering = requestOf(button);
-          // If T3 can't send the answer, the same request has to wait again.
-          since = new Map();
           button.click();
           schedule();
         }
