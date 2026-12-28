@@ -44,6 +44,10 @@ const copy =
 /** T3 opens that menu here, with keys only when the thread is the open one. */
 const threadMenu = "function menu(s,Vt){return cF(items,{...s===Vt?{shortcutLabel:e=>ev(T,e)}:{}}.shortcutLabel)}";
 
+/** Which answers T3 shows as buttons, and which ones in the menu next to them. */
+const answerFilters =
+  "function fp(e){return e.decision===`decline`||e.decision===`accept`}function pp(e){return t=>({...t,label:e(t.label)})}function mp(e){return t=>t.decision!==`decline`&&t.decision!==`accept`&&(t.scope!==`project`||e)}";
+
 const temporaryFolder = Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem;
   return yield* fs.makeTempDirectoryScoped({ prefix: "t3-shortcuts-" });
@@ -58,6 +62,7 @@ const setup = Effect.gen(function* () {
   const write = (file: string, text: string) => fs.writeFileString(join(base, file), text);
   yield* write("index.html", '<head><script type="module" src="/assets/main.js"></script></head>');
   yield* write("assets/main.js", `(${remove}`);
+  yield* write("assets/answers.js", answerFilters);
   yield* write("assets/chat.js", `let ${button};${menu}`);
   yield* write("assets/sidebar.js", `${threadNumbers};${menuKeys};${threadMenu}`);
   yield* write("assets/confirm.js", confirmButtons);
@@ -82,7 +87,9 @@ layer(NodeServices.layer)("publish", (it) => {
       const page = yield* read("index.html");
       const version = /t3-shortcuts\.css\?v=(\w+)"/.exec(page)?.[1];
       const address = (file: string): [string, string] => [`/assets/${file}`, `/assets/${file}?v=${version}`];
-      const imports = Object.fromEntries(["chat.js", "confirm.js", "main.js", "sidebar.js", "thread.js"].map(address));
+      const imports = Object.fromEntries(
+        ["answers.js", "chat.js", "confirm.js", "main.js", "sidebar.js", "thread.js"].map(address),
+      );
       expect(page).toBe(
         `<head><script type="importmap">${JSON.stringify({ imports })}</script>` +
           `<script type="module" src="${address("t3-shortcuts.js")[1]}"></script>` +
@@ -94,6 +101,38 @@ layer(NodeServices.layer)("publish", (it) => {
       );
       expect(yield* read("assets/t3-shortcuts.js")).toContain("data-t3-shortcuts");
       expect(yield* read("assets/t3-shortcuts.css")).toContain("data-t3-shortcuts-answer");
+    }),
+  );
+
+  it.effect("shows Always allow this session as a button, and leaves the other answers in the menu", () =>
+    Effect.gen(function* () {
+      const { build, read } = yield* setup;
+      yield* build;
+      const code = `${yield* read("assets/answers.js")};
+        const all = ["cancel", "decline", "acceptForSession", "accept", "acceptAlways"].map((decision) => ({ decision }));
+        JSON.stringify([fp, mp(true)].map((isShown) => all.filter(isShown).map(({ decision }) => decision)))`;
+      expect(runInNewContext(code)).toBe(
+        JSON.stringify([
+          ["decline", "acceptForSession", "accept"],
+          ["cancel", "acceptAlways"],
+        ]),
+      );
+    }),
+  );
+
+  it.effect("leaves both lists of answers as they were when T3 changed one of them", () =>
+    Effect.gen(function* () {
+      for (const code of [
+        answerFilters.replace("e.decision===`decline`", "e.decision==`decline`"),
+        answerFilters.replace("t.decision!==`decline`", "t.decision!=`decline`"),
+      ]) {
+        const { build, read, write } = yield* setup;
+        yield* write("assets/answers.js", code);
+        const log = vi.fn<typeof console.log>();
+        yield* build.pipe(Effect.provideService(Console.Console, { ...console, log }));
+        expect(log.mock.calls.join()).toContain("Without Always allow this session next to Approve: 0 matches");
+        expect(yield* read("assets/answers.js")).toBe(code);
+      }
     }),
   );
 

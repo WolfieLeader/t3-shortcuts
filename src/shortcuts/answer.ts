@@ -1,7 +1,8 @@
-// Answers the request on screen: Cmd+Enter approves it and Cmd+Backspace declines it. Outside macOS it's Ctrl.
-import { deepActiveElement, isTypingElsewhere, messageBox, openDialog, targetOf } from "./focus.ts";
+// Answers the request on screen: Cmd+Enter approves it, Cmd+Backspace declines it, and Option+Shift+Cmd+Enter always
+// allows it in this session. Outside macOS it's Ctrl, and Alt for Option.
+import { closestOf, deepActiveElement, isTypingElsewhere, messageBox, openDialog, targetOf } from "./focus.ts";
 
-/** The patch marks T3's two answer buttons with what they send: `accept <request>` or `decline <request>`. */
+/** The patch marks T3's answer buttons with what they send: `accept`, `acceptForSession` or `decline`, and the request. */
 const answerButtons = "[data-t3-shortcuts]";
 export const hint = "data-t3-shortcuts-answer";
 /** T3 enables this only when there is something to send, which can also be just an image. */
@@ -9,6 +10,9 @@ const sendButton = '[data-chat-composer-form] [type="submit"]:not([disabled])';
 /** What T3 draws a request in: a row of the chat, or a card above the message box for one of a child agent. */
 const requestCard = '[data-v2-item-type="approval_request"], section';
 const sidePane = "[data-side-chat-pane]";
+/** The "..." button of a request, which opens the menu with the other answers. */
+const moreButton = '[aria-haspopup="menu"]';
+const openMoreButton = `${moreButton}[data-popup-open]`;
 
 export const isMac = () => navigator.platform.startsWith("Mac");
 
@@ -18,9 +22,32 @@ const answerOf = (button: HTMLButtonElement) => button.getAttribute("data-t3-sho
 
 const requestOf = (button: HTMLButtonElement) => answerOf(button).replace(/^\S+ /, "");
 
-const keyOf = (button: HTMLButtonElement) => (answerOf(button).startsWith("accept ") ? "Enter" : "Backspace");
+interface Answer {
+  readonly key: "Enter" | "Backspace";
+  /** Also Option and Shift. T3 itself has Cmd+Shift+Enter and Cmd+Option+Enter, which send a message. */
+  readonly withOptionShift?: true;
+  readonly title: string;
+}
 
-const labelOf = (button: HTMLButtonElement) => `${isMac() ? "⌘" : "Ctrl+"}${keyOf(button) === "Enter" ? "↵" : "⌫"}`;
+const answers: Partial<Record<string, Answer>> = {
+  accept: { key: "Enter", title: "Allow only this call" },
+  acceptForSession: {
+    key: "Enter",
+    withOptionShift: true,
+    title: "Allow this call and matching ones for the rest of this session",
+  },
+  decline: { key: "Backspace", title: "Refuse this call and let the agent continue" },
+};
+
+const kindOf = (button: HTMLButtonElement) => answers[answerOf(button).split(" ", 1).join()];
+
+const labelOf = ({ key, withOptionShift }: Answer) => {
+  const modifiers = isMac() ? `${withOptionShift ? "⌥⇧" : ""}⌘` : `Ctrl+${withOptionShift ? "Alt+Shift+" : ""}`;
+  return `${modifiers}${key === "Enter" ? "↵" : "⌫"}`;
+};
+
+const ariaKeyOf = ({ key, withOptionShift }: Answer) =>
+  `${isMac() ? "Meta" : "Control"}+${withOptionShift ? "Alt+Shift+" : ""}${key}`;
 
 export const isVisible = (button: Element) => {
   const { left, top, width, height } = button.getBoundingClientRect();
@@ -32,6 +59,10 @@ export const hasMessage = () =>
   findAll(sendButton).length > 0 || findAll(messageBox).some((box) => box.textContent.trim() !== "");
 
 const cardOf = (button: HTMLButtonElement) => button.closest(requestCard) ?? button.parentElement;
+
+/** While the menu of a request is open, T3 covers the page, but the request is still the one you are looking at. */
+const isReachable = (button: HTMLButtonElement) =>
+  isVisible(button) || Boolean(cardOf(button)?.querySelector(openMoreButton));
 
 /** The request that the keys answer, and the side pane that had the focus then. */
 interface Target {
@@ -50,7 +81,7 @@ const findTarget = (buttons: readonly HTMLButtonElement[], last: Target | undefi
   const focus = document.activeElement;
   const pane = paneOf(focus);
   const onScreen = buttons.filter(
-    (button) => !button.disabled && (pane === null || paneOf(button) === pane) && isVisible(button),
+    (button) => !button.disabled && (pane === null || paneOf(button) === pane) && isReachable(button),
   );
   return (
     buttons.find((button) => cardOf(button)?.contains(focus)) ??
@@ -60,9 +91,9 @@ const findTarget = (buttons: readonly HTMLButtonElement[], last: Target | undefi
   );
 };
 
-export const hasModifier = (event: KeyboardEvent, withShift = false) =>
+export const hasModifier = (event: KeyboardEvent, withShift = false, withAlt = false) =>
   event.shiftKey === withShift &&
-  !event.altKey &&
+  event.altKey === withAlt &&
   !event.isComposing &&
   (isMac() ? event.metaKey && !event.ctrlKey : event.ctrlKey && !event.metaKey);
 
@@ -92,22 +123,31 @@ export const startAnswer = () => {
         cardOf(button) === cardOf(found) &&
         !button.disabled &&
         !button.hasAttribute("aria-description") &&
-        isVisible(button),
+        isReachable(button),
     );
   };
 
   let frame: number | undefined;
   let timer: number | undefined;
+  /**
+   * Whether the mouse is down on "...". The keys can move that button when they come or go, and T3 closes the menu again
+   * if the mouse is not over the button when you let go. So they stay as they are until then.
+   */
+  let pressing = false;
   /** Shows the key on each button while it works, and keeps looking for as long as T3 shows a request. */
   const update = () => {
     frame = undefined;
     window.clearTimeout(timer);
+    if (pressing) return;
     const buttons = findButtons();
     const all = findAll(answerButtons);
     for (const button of all) {
-      if (buttons.includes(button)) {
-        button.setAttribute(hint, labelOf(button));
-        button.setAttribute("aria-keyshortcuts", `${isMac() ? "Meta" : "Control"}+${keyOf(button)}`);
+      const kind = kindOf(button);
+      // T3 has a tooltip of its own for a warning.
+      if (kind && !button.hasAttribute("aria-description")) button.title = kind.title;
+      if (kind && buttons.includes(button)) {
+        button.setAttribute(hint, labelOf(kind));
+        button.setAttribute("aria-keyshortcuts", ariaKeyOf(kind));
       } else {
         button.removeAttribute(hint);
         button.removeAttribute("aria-keyshortcuts");
@@ -123,17 +163,38 @@ export const startAnswer = () => {
   document.addEventListener("focusin", update, { capture: true });
   // The focus is nowhere until `focusin`, so this waits to see where it goes.
   document.addEventListener("focusout", schedule, { capture: true });
+  const release = () => {
+    if (!pressing) return;
+    pressing = false;
+    schedule();
+  };
+  window.addEventListener(
+    "pointerdown",
+    (event) => {
+      const more = closestOf(targetOf(event), moreButton);
+      pressing =
+        event.button === 0 && findAll(answerButtons).some((button) => more !== null && cardOf(button)?.contains(more));
+    },
+    { capture: true },
+  );
+  window.addEventListener("pointerup", release, { capture: true });
+  window.addEventListener("pointercancel", release, { capture: true });
+  window.addEventListener("blur", release);
   onWindowFocus(update);
 
   let answered = false;
   window.addEventListener(
     "keydown",
     (event) => {
-      if (!hasModifier(event)) return;
+      const withOptionShift = hasModifier(event, true, true);
+      if (!withOptionShift && !hasModifier(event)) return;
       if (!event.repeat) {
         const button = isTypingElsewhere(targetOf(event))
           ? undefined
-          : findButtons().find((ready) => keyOf(ready) === event.key);
+          : findButtons().find((ready) => {
+              const kind = kindOf(ready);
+              return kind?.key === event.key && Boolean(kind.withOptionShift) === withOptionShift;
+            });
         answered = button !== undefined;
         if (button) {
           answering = requestOf(button);

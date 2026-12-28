@@ -26,6 +26,7 @@
 ## Highlights ✨
 
 - **Approve and decline by key** — `⌘ Enter` and `⌘ Backspace`, or `Ctrl` on Windows and Linux
+- **Always allow this session in one step** — it is a button next to Approve, not in the `…` menu, and its key is `⌘ ⌥ ⇧ Enter`
 - **Confirm T3's own questions by key** — `⌘ Enter` on "Delete thread …?" and the like, and `Esc` cancels
 - **Go to the next thread that waits for you** — `⌘ ⇧ Y`, then answer it
 - **Delete the open thread** — `⌘ ⇧ Backspace`, whether it is working, done or settled (T3 asks first). `Un-settle` shows its key next to it
@@ -68,6 +69,7 @@ That is all: the shortcuts stay after each T3 update.
 | --- | --- | --- |
 | `⌘ Enter` | `Ctrl Enter` | Approves the request |
 | `⌘ Backspace` | `Ctrl Backspace` | Declines it |
+| `⌘ ⌥ ⇧ Enter` | `Ctrl Alt Shift Enter` | Always allows it in this session. T3 has its own `⌘ ⇧ Enter` and `⌘ ⌥ Enter`, so this needs both |
 | `⌘ Enter` | `Ctrl Enter` | Confirms a question of T3, such as "Delete thread …?". `Esc` cancels it, which is T3's own key |
 | `⌘ ⇧ Y` | `Ctrl Shift Y` | Opens the next thread that waits for an approval. The sidebar shows the key on that thread |
 | `⌘ ⇧ Backspace` | `Ctrl Shift Backspace` | Deletes the open thread, whether it is working, done or settled. T3 asks first, unless you turned that off in its settings |
@@ -79,6 +81,15 @@ That is all: the shortcuts stay after each T3 update.
 | `⌥ 1` to `⌥ 9` | `Alt 1` to `Alt 9` | Picks an effort level in the open model picker (`⌘ ⇧ M`), an item in permissions or option menus, or an option in a multiple-choice question (even after focus leaves the message box) |
 | `1` to `9` | `1` to `9` | Also picks an item in permissions and option menus (and effort levels once focus leaves search) |
 | `⌥ ⇧ 1` to `⌥ ⇧ 9` | `Alt Shift 1` to `Alt Shift 9` | Picks a provider there. The first is your favorites |
+
+**What each answer does.** Rest the mouse on a button to read it there too:
+
+| Answer | What it does |
+| --- | --- |
+| **Approve** | Allows only this call |
+| **Always allow this session** | Allows this call and matching ones for the rest of the session. The agent decides what matches: for Codex that can be every later command |
+| **Decline** | Refuses this call, and the agent continues |
+| **Cancel**, in the `…` menu | Refuses this call and stops the current turn. It has no key |
 
 T3 has keys of its own, and shows most of them only when you rest the mouse on a button. The shortcuts show T3's live keys directly on the model, voice, permissions (`Full access`) and `Un-settle` buttons while they work, and add hover keys for Usage, Settle, Branch, Close tab, Refresh and the address. The sidebar shows the number of each thread all the time, not only while you hold `⌘`. If you change a key in T3's settings, you see the new one.
 
@@ -140,7 +151,7 @@ T3 loads only one custom frontend. If you also use [T3 Usage Sidebar](https://gi
 
 ## How It Works 🔧
 
-This is an unofficial patch. It copies T3's web client on your computer, changes a few places in the copy, and writes the result as a [custom frontend](https://t3.codes/docs/custom-frontends). It marks the two buttons and the ones under T3's questions, gives the shortcuts T3's own way to delete a thread, to archive it, to copy and to look up a key, adds the new keys to T3's list, gives the menu of every thread its keys and Copy thread ID, shows the numbers in the sidebar, and loads the shortcuts. The installed app stays as it is.
+This is an unofficial patch. It copies T3's web client on your computer, changes a few places in the copy, and writes the result as a [custom frontend](https://t3.codes/docs/custom-frontends). It marks the answer buttons and the ones under T3's questions, takes Always allow this session out of the `…` menu, gives the shortcuts T3's own way to delete a thread, to archive it, to copy and to look up a key, adds the new keys to T3's list, gives the menu of every thread its keys and Copy thread ID, shows the numbers in the sidebar, and loads the shortcuts. The installed app stays as it is.
 
 If T3 changes the buttons, the patch stops and your current build stays. If it changes one of the other places, only what needs that place is left out. The background job (launchd or systemd) checks for a new T3 every five minutes. It never downloads anything.
 
