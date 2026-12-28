@@ -1,6 +1,7 @@
 #!/bin/sh
 set -eu
-# From kits/repo/githooks of coding-kit 0.4.2, as is commit-msg. Only the last line and the path of this file differ.
+# From kits/repo/githooks of coding-kit 0.4.2, as is commit-msg. Only the last line, the path of this
+# file and the betterleaks scan differ.
 
 # Always-on hygiene check for public repositories: catch leaked local workstation paths or tailnet
 # hostnames in outgoing diffs (excluding the hook scripts themselves).
@@ -49,6 +50,17 @@ while read -r local_ref local_sha remote_ref _remote_sha; do
 		if outgoing . ':!.githooks/pre-push' | LC_ALL=C grep -aE '^\+' | LC_ALL=C grep -aE "$HYGIENE_RE" >/dev/null 2>&1; then
 			echo "pre-push: outgoing diff contains a local workstation path or tailnet host; $hint" >&2
 			exit 1
+		fi
+		# The same scan as the security workflow, of the outgoing commits alone. A linked worktree keeps its objects in
+		# the main repository, which counts as external.
+		if command -v betterleaks >/dev/null 2>&1; then
+			if ! git rev-list "$local_sha" --not "$known" | betterleaks git --no-banner --no-color --redact \
+				--no-allow-signatures --include=merges --allow-external-objects --config .betterleaks.toml --commit-list-file=-; then
+				echo "pre-push: betterleaks found a secret in the outgoing commits, or could not scan them; $hint" >&2
+				exit 1
+			fi
+		else
+			echo "pre-push: betterleaks is not installed, so only the security workflow scans for secrets" >&2
 		fi
 		if [ -f "$terms" ]; then
 			status=0

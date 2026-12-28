@@ -1,0 +1,27 @@
+# From kits/github-actions/zizmor.yml of coding-kit v0.4.3 (0b067e7f). zizmor finds it here by itself.
+rules:
+  anonymous-definition:
+    disable: true
+  dependabot-cooldown:
+    config:
+      days: 7
+  forbidden-uses:
+    disable: true
+  insecure-url-scheme:
+    disable: true
+  known-vulnerable-actions:
+    config:
+      allow: []
+  secrets-outside-env:
+    config:
+      allow: []
+  self-hosted-runner:
+    disable: true
+  stale-action-refs:
+    disable: true
+  undocumented-permissions:
+    disable: true
+  unpinned-uses:
+    config:
+      policies:
+        "*": hash-pin
