@@ -2,15 +2,18 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { startDelete } from "./delete.ts";
+import { addFileEditor, addPlace, pressIn } from "./fixtures.ts";
 
 const child = "thread:delegated-task:a%3Ab";
-/** What T3 knows: `settledOverride` of each thread. */
+/** What T3 knows: `settledOverride` of each thread. It is the same for a thread that works and one that is done. */
 const threads = new Map([
   ["local settled", "settled"],
-  ["local open", null],
+  ["local done", null],
+  ["local working", null],
   [`local ${child}`, "settled"],
 ]);
 const platform = vi.spyOn(navigator, "platform", "get");
+const hasFocus = vi.spyOn(document, "hasFocus");
 const alert = vi.fn<typeof window.alert>();
 window.alert = alert;
 const lookUp = vi.fn<NonNullable<typeof window.t3ShortcutsThread>>(({ environmentId, threadId }) => {
@@ -47,12 +50,8 @@ const press = (keys: KeyboardEventInit = {}, target = document.body) => {
 
 const unsettleKey = vi.fn<(command: string) => string | null | undefined>(() => "⇧⌘S");
 
-/** The key next to "Settled", which is also the one in T3's menu. */
-const shown = () => {
-  const key = find("[data-chat-thread-status-line]").getAttribute("data-t3-shortcuts-delete");
-  expect(window.t3ShortcutsDeleteKey?.() ?? null).toBe(key);
-  return key;
-};
+/** The key next to "Settled". */
+const shown = () => find("[data-chat-thread-status-line]").getAttribute("data-t3-shortcuts-delete");
 
 /** The key before Un-settle in the settled banner (attached to the separator so hovering Un-settle doesn't underline it). */
 const shownUnsettle = () =>
@@ -62,6 +61,7 @@ const shownUnsettle = () =>
 
 beforeEach(async () => {
   platform.mockReturnValue("MacIntel");
+  hasFocus.mockReturnValue(true);
   unsettleKey.mockReset().mockReturnValue("⇧⌘S");
   Object.assign(window, { t3ShortcutsThread: lookUp, t3ShortcutsDelete: remove, t3ShortcutsKey: unsettleKey });
   remove.mockReset().mockResolvedValue({ _tag: "Success" });
@@ -72,9 +72,10 @@ beforeEach(async () => {
 });
 
 describe("the key", () => {
-  it("asks T3 to delete the settled thread that is open", () => {
+  it.each(["done", "working", "settled"])("asks T3 to delete the %s thread that is open", async (threadId) => {
+    await open(`/local/${threadId}`);
     expect(press()).toBe(false);
-    expect(remove.mock.calls).toStrictEqual([[{ environmentId: "local", threadId: "settled" }]]);
+    expect(remove.mock.calls).toStrictEqual([[{ environmentId: "local", threadId }]]);
   });
 
   it.each([
@@ -103,7 +104,7 @@ describe("the key", () => {
   });
 
   it.each([
-    ["a thread that isn't settled", "/local/open"],
+    ["a thread that T3 doesn't know", "/local/gone"],
     ["a new thread", "/draft/1"],
     ["the start page", "/"],
     ["a page with one name", "/settings"],
@@ -118,6 +119,10 @@ describe("the key", () => {
   it.each([
     ["a message is being written", () => (find('[data-testid="composer-editor"]').textContent = "text")],
     ["T3 asks something", () => document.body.insertAdjacentHTML("beforeend", dialog)],
+    [
+      "a menu is open, which can be the one of another thread",
+      () => document.body.insertAdjacentHTML("beforeend", '<div data-context-menu="true"></div>'),
+    ],
     ["T3 changed, so the patch left it out", () => Object.assign(window, { t3ShortcutsThread: undefined })],
   ])("is left to T3 while %s, and not shown", async (_, change) => {
     change();
@@ -139,6 +144,23 @@ describe("the key", () => {
     expect(remove).not.toHaveBeenCalled();
   });
 
+  it.each<[string, () => HTMLElement]>([
+    ["a search", () => find("input")],
+    ["a text box", () => addPlace("role", "textbox")],
+    ["plain text", () => addPlace("contenteditable", "plaintext-only")],
+    ["T3's file editor, which is in a shadow root", addFileEditor],
+  ])("is left to T3 while you type in %s, and not shown", async (_, add) => {
+    const place = add();
+    place.focus();
+    await vi.advanceTimersByTimeAsync(200);
+    expect(pressIn(place, { key: "Backspace", metaKey: true, shiftKey: true })).toBe(true);
+    expect(remove).not.toHaveBeenCalled();
+    expect(shown()).toBeNull();
+    find('[data-testid="composer-editor"]').focus();
+    await vi.advanceTimersByTimeAsync(200);
+    expect(shown()).toBe("⇧⌘⌫");
+  });
+
   it("is Ctrl outside macOS", () => {
     platform.mockReturnValue("Win32");
     expect(press()).toBe(true);
@@ -148,6 +170,11 @@ describe("the key", () => {
 });
 
 describe("the hint", () => {
+  it.each(["done", "working"])("is not on the line of a side panel while the open thread is %s", async (threadId) => {
+    await open(`/local/${threadId}`);
+    expect([shown(), shownUnsettle()]).toStrictEqual([null, null]);
+  });
+
   it.each([
     ["MacIntel", "⇧⌘⌫"],
     ["Linux x86_64", "Ctrl+Shift+⌫"],
@@ -167,7 +194,7 @@ describe("the hint", () => {
   });
 
   it.each([
-    ["the thread is not settled (e.g. snoozed)", async () => open("/local/open")],
+    ["the thread is not settled (e.g. snoozed)", async () => open("/local/done")],
     [
       "a dialog is open",
       async () => {
@@ -213,6 +240,26 @@ describe("the hint", () => {
   ])("hides the Un-settle key when %s", async (_, change) => {
     await change();
     expect(shownUnsettle()).toBeNull();
+  });
+
+  it("looks again when the window gets the focus, without a click", async () => {
+    unsettleKey.mockReturnValue("⌥⌘S");
+    history.replaceState(null, "", "/local/done");
+    window.dispatchEvent(new Event("focus"));
+    await vi.advanceTimersByTimeAsync(200);
+    expect([shown(), shownUnsettle()]).toStrictEqual([null, null]);
+    history.replaceState(null, "", "/local/settled");
+    window.dispatchEvent(new Event("focus"));
+    expect([shown(), shownUnsettle()]).toStrictEqual(["⇧⌘⌫", "⌥⌘S"]);
+  });
+
+  it("is gone while the window has no focus, and so is the key on Un-settle", () => {
+    hasFocus.mockReturnValue(false);
+    window.dispatchEvent(new Event("blur"));
+    expect([shown(), shownUnsettle()]).toStrictEqual([null, null]);
+    hasFocus.mockReturnValue(true);
+    window.dispatchEvent(new Event("focus"));
+    expect([shown(), shownUnsettle()]).toStrictEqual(["⇧⌘⌫", "⇧⌘S"]);
   });
 
   it("updates Un-settle when focus moves into the terminal", async () => {

@@ -6,6 +6,7 @@ import { startHover } from "./hover.ts";
 /** The keys that work right now, as T3 would write them. */
 let keys: Record<string, string | null> = {};
 const t3ShortcutsKey = vi.fn<(command: string) => string | null | undefined>((command) => keys[command]);
+const hasFocus = vi.spyOn(document, "hasFocus").mockReturnValue(true);
 vi.useFakeTimers();
 startHover();
 
@@ -89,6 +90,7 @@ const page = `
   </div>`;
 
 beforeEach(() => {
+  hasFocus.mockReturnValue(true);
   window.t3ShortcutsKey = t3ShortcutsKey;
   location.hash = "#/env/open?panel=browser";
   keys = {
@@ -221,6 +223,26 @@ describe("inline composer keys", () => {
     expect(inline("#more-controls")).toBeNull();
     expect(inline("#side-model")).toBeNull();
     expect(inline("#permissions")).toBeNull();
+  });
+
+  it("looks again when the window gets the focus, without a click", async () => {
+    keys["modelPicker.toggle"] = null;
+    await wait(100);
+    expect(inline("#model")).toBeNull();
+    keys["modelPicker.toggle"] = "⇧⌘M";
+    window.dispatchEvent(new Event("focus"));
+    expect(inline("#model")).toBe("⇧⌘M");
+  });
+
+  it("are gone while the window has no focus, and so is the key in an open tooltip", async () => {
+    await openTooltip("#usage");
+    expect([inline("#model"), shownKey()]).toStrictEqual(["⇧⌘M", "⌘U"]);
+    hasFocus.mockReturnValue(false);
+    window.dispatchEvent(new Event("blur"));
+    expect([inline("#model"), shownKey(), hover("#branch")]).toStrictEqual([null, null, null]);
+    hasFocus.mockReturnValue(true);
+    window.dispatchEvent(new Event("focus"));
+    expect([inline("#model"), shownKey()]).toStrictEqual(["⇧⌘M", "⌘U"]);
   });
 
   it("hides inline keys when disabled, when a dialog or command palette is open, or when focus enters the terminal", async () => {

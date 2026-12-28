@@ -1,11 +1,13 @@
 // @vitest-environment happy-dom
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { addFileEditor, pressIn } from "./fixtures.ts";
 import { startPicker } from "./picker.ts";
 
 const claude = ["Default", "Low", "Medium", "High", "Extra High", "Max"];
 let picks: string[] = [];
 const platform = vi.spyOn(navigator, "platform", "get").mockReturnValue("MacIntel");
+const hasFocus = vi.spyOn(document, "hasFocus").mockReturnValue(true);
 startPicker();
 let heard = false;
 document.addEventListener("keydown", () => (heard = true), { capture: true });
@@ -58,6 +60,7 @@ const press = (code: string, keys: KeyboardEventInit = {}) => {
 
 beforeEach(() => {
   picks = [];
+  hasFocus.mockReturnValue(true);
   document.body.innerHTML = '<div contenteditable="true" tabindex="0" data-testid="composer-editor"></div>';
 });
 
@@ -273,6 +276,14 @@ describe("question options with Option and a number", () => {
     expect(press("Digit1")).toBe(true);
     expect(picks).toStrictEqual([]);
   });
+
+  it("types a character in T3's file editor, which is in a shadow root", () => {
+    openQuestion(["First", "Second"]);
+    const editor = addFileEditor();
+    editor.focus();
+    expect(pressIn(editor, { code: "Digit1", altKey: true })).toBe(true);
+    expect(picks).toStrictEqual([]);
+  });
 });
 
 it.each([
@@ -290,14 +301,14 @@ it.each([
 
 describe("the numbers", async () => {
   const { default: css } = await vi.importActual<{ default: string }>("./index.css?raw");
-  /** happy-dom has no `:focus-within` and no `:nth-child(… of …)`, and never finds an `::after`. */
+  /** happy-dom has no `:nth-child(… of …)`, and never finds an `::after`. */
   const numbered = (kind: "effort-level" | "provider") => {
-    const selector = new RegExp(`(\\[data-slot[^{}]+${kind}\\][^{}]+?)::after \\{`).exec(css)?.[1] ?? "";
+    const selector = new RegExp(`(\\[data-t3-shortcuts-picker[^{}]+${kind}\\][^{}]+?)::after \\{`).exec(css)?.[1] ?? "";
     const firstNine = /:nth-child\(-n \+ 9 of (.+\)\))\)/;
     const choice = firstNine.exec(selector)?.[1] ?? ":not(*)";
     const rows = document.querySelectorAll(`[data-model-picker-provider]${choice}`);
     for (const row of [...rows].slice(0, 9)) row.setAttribute("data-first-nine", "");
-    const labels = selector.replace(":focus-within", ":has(:focus)").replace(firstNine, "[data-first-nine]");
+    const labels = selector.replace(firstNine, "[data-first-nine]");
     return [...document.querySelectorAll(labels)].map((label) => label.textContent);
   };
 
@@ -334,10 +345,57 @@ describe("the numbers", async () => {
     expect([...numbered("effort-level"), ...numbered("provider")]).toStrictEqual([]);
   });
 
-  it("matches T3's real DOM for permissions and same-element option menus in CSS", () => {
-    expect(css).toContain(
-      ':is([data-slot="popover-popup"], [data-slot="menu-popup"])[data-open][data-model-picker-option-menu]:focus-within',
+  it("are gone while the window has no focus, and back once it has", () => {
+    openPicker(claude);
+    hasFocus.mockReturnValue(false);
+    window.dispatchEvent(new Event("blur"));
+    expect([...numbered("effort-level"), ...numbered("provider")]).toStrictEqual([]);
+    expect(document.querySelector("[data-t3-shortcuts-picker]")).toBeNull();
+    hasFocus.mockReturnValue(true);
+    window.dispatchEvent(new Event("focus"));
+    expect(numbered("effort-level")).toHaveLength(claude.length);
+    expect(numbered("provider")).toHaveLength(accounts.length);
+  });
+
+  it("stay when T3 takes away what had the focus, and pick without a click first", () => {
+    openPicker(claude);
+    document.querySelector("input")?.blur();
+    expect(document.activeElement).toBe(document.body);
+    expect(numbered("effort-level")).toHaveLength(claude.length);
+    expect(press("Digit2")).toBe(false);
+    expect(press("Digit3", { shiftKey: true })).toBe(false);
+    expect(picks).toStrictEqual(["Low", "Work"]);
+  });
+
+  it("are only in the menu on top while the focus is nowhere", () => {
+    openPicker(claude);
+    document.body.insertAdjacentHTML(
+      "beforeend",
+      `<div data-slot="menu-popup" data-open><div data-composer-permissions>
+        <div role="menuitemradio">Supervised</div><div role="menuitemradio">Full access</div>
+      </div></div><div data-slot="popover-popup" data-open>A tip that has nothing to pick</div>`,
     );
+    find('[role="menuitemradio"]').parentElement?.addEventListener("click", ({ target }) => {
+      if (target instanceof HTMLElement) picks.push(target.textContent);
+    });
+    document.querySelector("input")?.blur();
+    expect(numbered("effort-level")).toStrictEqual([]);
+    expect(document.querySelector('[data-slot="menu-popup"][data-t3-shortcuts-picker]')).not.toBeNull();
+    expect(press("Digit2", { altKey: false })).toBe(false);
+    expect(picks).toStrictEqual(["Full access"]);
+  });
+
+  it("are gone behind a question of T3 while the focus is nowhere", () => {
+    openPicker(claude);
+    document.body.insertAdjacentHTML("beforeend", '<div data-slot="alert-dialog-popup" data-open></div>');
+    document.querySelector("input")?.blur();
+    expect(numbered("effort-level")).toStrictEqual([]);
+    expect(press("Digit1")).toBe(true);
+    expect(picks).toStrictEqual([]);
+  });
+
+  it("matches T3's real DOM for permissions and same-element option menus in CSS", () => {
+    expect(css).toContain("[data-t3-shortcuts-picker][data-open][data-model-picker-option-menu]");
     const popup = document.createElement("div");
     popup.innerHTML = `<div data-slot="menu-popup" data-open data-model-picker-option-menu="true">
       <div role="menuitemradio" tabindex="0">Standard</div>
@@ -347,7 +405,7 @@ describe("the numbers", async () => {
     document.body.append(popup);
     popup.querySelector<HTMLElement>('[role="menuitemradio"]')?.focus();
     const matched = popup.querySelectorAll(
-      '[data-slot="menu-popup"][data-open][data-model-picker-option-menu]:has(:focus) [role="menuitemradio"]:not(:disabled, [data-disabled], [aria-disabled="true"])',
+      '[data-t3-shortcuts-picker][data-open][data-model-picker-option-menu] [role="menuitemradio"]:not(:disabled, [data-disabled], [aria-disabled="true"])',
     );
     expect([...matched].map((element) => element.textContent)).toStrictEqual(["Standard", "Priority"]);
   });

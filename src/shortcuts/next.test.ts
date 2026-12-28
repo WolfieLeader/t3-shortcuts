@@ -2,6 +2,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { startAnswer } from "./answer.ts";
+import { addFileEditor, addPlace, pressIn } from "./fixtures.ts";
 import { startNext } from "./next.ts";
 
 type Status = "approval" | "input" | "done";
@@ -224,6 +225,24 @@ describe("the key", () => {
     expect(clicks).toStrictEqual([]);
   });
 
+  it.each<[string, () => HTMLElement]>([
+    ["a text box", () => addPlace("role", "textbox")],
+    ["plain text", () => addPlace("contenteditable", "plaintext-only")],
+    ["T3's file editor, which is in a shadow root", addFileEditor],
+  ])("does nothing in %s, and isn't shown", async (_, add) => {
+    const place = add();
+    place.focus();
+    await wait(200);
+    expect(hints()).toStrictEqual([]);
+    expect(pressIn(place, { key: "y", code: "KeyY", metaKey: true, shiftKey: true })).toBe(true);
+    expect(clicks).toStrictEqual([]);
+    find(messageBox).setAttribute("role", "textbox");
+    find(messageBox).focus();
+    await wait(200);
+    expect(hints()).toStrictEqual(["status-b ⇧⌘Y"]);
+    expect(next()).toBe(false);
+  });
+
   it.each(["dialog", "alert-dialog", "sheet"])("does nothing behind an open %s, and isn't shown", async (name) => {
     document.body.insertAdjacentHTML("beforeend", `<div data-slot="${name}-popup"></div>`);
     await wait(200);
@@ -241,6 +260,13 @@ describe("the key", () => {
     expect(hints()).toStrictEqual([]);
     expect(next()).toBe(true);
     expect(clicks).toStrictEqual([]);
+    // It is back without a click, and without a wait.
+    hasFocus.mockReturnValue(true);
+    window.dispatchEvent(new Event("focus"));
+    expect(hints()).toStrictEqual(["status-b ⇧⌘Y"]);
+    hasFocus.mockReturnValue(false);
+    window.dispatchEvent(new Event("blur"));
+    expect(hints()).toStrictEqual([]);
   });
 
   it("moves to the next thread, and goes away with the last request", async () => {
