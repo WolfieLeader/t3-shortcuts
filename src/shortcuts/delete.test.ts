@@ -215,6 +215,18 @@ describe("the hint", () => {
     expect(shownUnsettle()).toBeNull();
   });
 
+  it("looks again when the window gets the focus, without a click", async () => {
+    unsettleKey.mockReturnValue("⌥⌘S");
+    history.replaceState(null, "", "/local/open");
+    window.dispatchEvent(new Event("focus"));
+    await vi.advanceTimersByTimeAsync(200);
+    expect([shown(), shownUnsettle()]).toStrictEqual([null, null]);
+    history.replaceState(null, "", "/local/settled");
+    window.dispatchEvent(new Event("focus"));
+    await vi.advanceTimersByTimeAsync(200);
+    expect([shown(), shownUnsettle()]).toStrictEqual(["⇧⌘⌫", "⌥⌘S"]);
+  });
+
   it("updates Un-settle when focus moves into the terminal", async () => {
     expect(shownUnsettle()).toBe("⇧⌘S");
     unsettleKey.mockReturnValue(null);

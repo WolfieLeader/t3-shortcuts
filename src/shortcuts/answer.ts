@@ -3,13 +3,16 @@
 /** The patch marks T3's two answer buttons with what they send: `accept <request>` or `decline <request>`. */
 const answerButtons = "[data-t3-shortcuts]";
 const messageBox = '[data-testid="composer-editor"]';
-const hint = "data-t3-shortcuts-answer";
+export const hint = "data-t3-shortcuts-answer";
 /** T3 enables this only when there is something to send, which can also be just an image. */
 const sendButton = '[data-chat-composer-form] [type="submit"]:not([disabled])';
+/** What T3 draws a request in: a row of the chat, or a card above the message box for one of a child agent. */
+const requestCard = '[data-v2-item-type="approval_request"], section';
+const sidePane = "[data-side-chat-pane]";
 const typingPlaces = 'input, textarea, select, [contenteditable="true"], [data-terminal-owner]';
 
 /** How long a request has to be on screen, so that a key pressed for something else never answers it. */
-const delay = 500;
+export const delay = 500;
 
 export const isMac = () => navigator.platform.startsWith("Mac");
 
@@ -30,16 +33,29 @@ export const isVisible = (button: Element) => {
 export const hasMessage = () =>
   findAll(sendButton).length > 0 || findAll(messageBox).some((box) => box.textContent.trim() !== "");
 
-/** The buttons that a key can press: those of the only request on screen, unless T3 shows a warning on them. */
+const cardOf = (button: HTMLButtonElement) => button.closest(requestCard) ?? button.parentElement;
+
+/**
+ * The one request that the keys answer, which is the only one that shows them. With more than one, that is the request
+ * with the focus, or else the first one on screen, in the same pane as the focus if there is one.
+ */
+const findCard = (buttons: readonly HTMLButtonElement[]) => {
+  const focus = document.activeElement;
+  const focused = buttons.map(cardOf).find((card) => card?.contains(focus));
+  if (focused) return focused;
+  const cards = buttons.filter((button) => !button.disabled && isVisible(button)).map(cardOf);
+  const pane = focus?.closest(sidePane) ?? null;
+  return cards.find((card) => card?.closest(sidePane) === pane) ?? cards[0];
+};
+
+/** The buttons that a key can press: those of one request, unless T3 shows a warning on them. */
 const findButtons = () => {
   if (!document.hasFocus() || hasMessage()) return [];
   const buttons = findAll(answerButtons);
+  const card = findCard(buttons);
   return buttons.filter(
     (button) =>
-      buttons.filter((other) => keyOf(other) === keyOf(button)).length === 1 &&
-      !button.disabled &&
-      !button.hasAttribute("aria-description") &&
-      isVisible(button),
+      cardOf(button) === card && !button.disabled && !button.hasAttribute("aria-description") && isVisible(button),
   );
 };
 
@@ -54,14 +70,21 @@ export const isTypingElsewhere = (target: EventTarget | null) => {
   return place !== null && !place.matches(messageBox);
 };
 
+/** Runs `update` when the window gets or loses the focus. No element does then, so `focusin` doesn't tell. */
+export const onWindowFocus = (update: () => void) => {
+  window.addEventListener("focus", update);
+  window.addEventListener("blur", update);
+  document.addEventListener("visibilitychange", update);
+};
+
 export const startAnswer = () => {
   /** Since when a key can give each answer. T3 can use the same button for the next request. */
   let since = new Map<string, number>();
-  const readyButtons = () => {
+  const look = () => {
     const now = performance.now();
     const buttons = findButtons();
     since = new Map(buttons.map((button) => [answerOf(button), since.get(answerOf(button)) ?? now]));
-    return buttons.filter((button) => now - (since.get(answerOf(button)) ?? now) >= delay);
+    return { buttons, ready: buttons.filter((button) => now - (since.get(answerOf(button)) ?? now) >= delay) };
   };
 
   let frame: number | undefined;
@@ -70,10 +93,10 @@ export const startAnswer = () => {
   const update = () => {
     frame = undefined;
     window.clearTimeout(timer);
-    const ready = readyButtons();
-    const buttons = findAll(answerButtons);
-    for (const button of buttons) {
-      if (since.has(answerOf(button))) button.setAttribute(hint, labelOf(button));
+    const { buttons, ready } = look();
+    const all = findAll(answerButtons);
+    for (const button of all) {
+      if (buttons.includes(button)) button.setAttribute(hint, labelOf(button));
       else button.removeAttribute(hint);
       if (ready.includes(button)) {
         button.setAttribute("aria-keyshortcuts", `${isMac() ? "Meta" : "Control"}+${keyOf(button)}`);
@@ -81,7 +104,7 @@ export const startAnswer = () => {
         button.removeAttribute("aria-keyshortcuts");
       }
     }
-    if (buttons.length > 0) timer = window.setTimeout(update, 100);
+    if (all.length > 0) timer = window.setTimeout(update, 100);
   };
   let page = location.href;
   new MutationObserver(() => {
@@ -91,6 +114,7 @@ export const startAnswer = () => {
     // Before the button is painted, so that it doesn't grow a moment later.
     frame ??= window.requestAnimationFrame(update);
   }).observe(document.body, { childList: true, subtree: true });
+  onWindowFocus(update);
 
   let answered = false;
   window.addEventListener(
@@ -100,7 +124,7 @@ export const startAnswer = () => {
       if (!event.repeat) {
         const button = isTypingElsewhere(event.target)
           ? undefined
-          : readyButtons().find((ready) => keyOf(ready) === event.key);
+          : look().ready.find((ready) => keyOf(ready) === event.key);
         button?.click();
         answered = button !== undefined;
       }

@@ -15,6 +15,11 @@ const answer = "onClick:()=>{!l&&!i&&a&&c(r,e.decision)}";
 const button = `t={disabled:l,${answer}},n=2`;
 const remove =
   "x=async(e,n)=>{let r=I(e,t);if(r)return r;let i=k(),a=W(e);if(c&&i){let r=a?.thread.title??n??B(e)?.title??null,o=await u(()=>i.dialogs.confirm([t(r===null?J(`Delete thread ";
+/** The same since T3 0.1.18, which moved it to a function of its own. */
+const removeHelper = `function bM(t,W,c,z){return ${remove.slice(2)}`;
+/** The buttons under T3's own questions. */
+const confirmButtons =
+  '(0,Q.jsxs)(JC,{children:[w,u&&l==="default"?(0,Q.jsx)(By,{onClick:h,children:(0,Q.jsx)(K,{_hash:`e74139c17fab1fa1`,children:`Confirm`})}):(0,Q.jsx)(zd,{variant:l,onClick:h,children:(0,Q.jsx)(K,{_hash:`e74139c17fab1fa1`,children:`Confirm`})})]})';
 const menu = `f(M,{disabled:l,${answer},children:n})`;
 
 /** The places in T3 that the keys on hover need. The tooltip of the model button, and the label and the lookup of a key. */
@@ -45,6 +50,7 @@ const setup = Effect.gen(function* () {
   yield* write("assets/main.js", `(${remove}`);
   yield* write("assets/chat.js", `let ${button};${menu}`);
   yield* write("assets/sidebar.js", `${threadNumbers};${menuKeys}`);
+  yield* write("assets/confirm.js", confirmButtons);
   return {
     base,
     frontend,
@@ -65,7 +71,7 @@ layer(NodeServices.layer)("publish", (it) => {
       const page = yield* read("index.html");
       const version = /t3-shortcuts\.css\?v=(\w+)"/.exec(page)?.[1];
       const address = (file: string): [string, string] => [`/assets/${file}`, `/assets/${file}?v=${version}`];
-      const imports = Object.fromEntries(["chat.js", "main.js", "sidebar.js"].map(address));
+      const imports = Object.fromEntries(["chat.js", "confirm.js", "main.js", "sidebar.js"].map(address));
       expect(page).toBe(
         `<head><script type="importmap">${JSON.stringify({ imports })}</script>` +
           `<script type="module" src="${address("t3-shortcuts.js")[1]}"></script>` +
@@ -90,6 +96,57 @@ layer(NodeServices.layer)("publish", (it) => {
         expect(log.mock.calls.join()).toContain("Without the key that deletes a thread: ");
         expect(yield* read("assets/main.js")).toBe(`(${code}`);
         expect(yield* read("assets/chat.js")).toContain("data-t3-shortcuts");
+      }
+    }),
+  );
+
+  it.effect("finds what deletes a thread in T3 0.1.18 too, and leaves it as it was", () =>
+    Effect.gen(function* () {
+      const { build, read, write } = yield* setup;
+      const rest = '"this thread"?`):"")]));if(!o)return "kept"}return z(e)}}';
+      yield* write("assets/main.js", `${removeHelper}${rest}`);
+      yield* build;
+      const asked: string[] = [];
+      const page = {
+        I: () => null,
+        k: () => ({ dialogs: { confirm: ([text]: string[]) => asked.push(text ?? "") > 1 } }),
+        B: () => null,
+        J: (text: string) => text,
+        u: (ask: () => boolean) => ask(),
+        lookUp: (thread: string) => ({ thread: { title: null, thread } }),
+      };
+      const code = `${yield* read("assets/main.js")};
+        const ask = bM((text) => text, lookUp, true, (thread) => "deleted " + thread);
+        (async () => done(JSON.stringify([ask === t3ShortcutsDelete, t3ShortcutsThread === lookUp, await ask("a"), await ask("a")])))()`;
+      const result: unknown = yield* Effect.promise(
+        () => new Promise((done) => void runInNewContext(code, { ...page, done })),
+      );
+      expect(result).toBe(JSON.stringify([true, true, "kept", "deleted a"]));
+      expect(asked).toStrictEqual(['Delete thread "this thread"?', 'Delete thread "this thread"?']);
+    }),
+  );
+
+  it.effect("marks the buttons of T3's own questions, whichever of them T3 shows", () =>
+    Effect.gen(function* () {
+      const { build, read } = yield* setup;
+      yield* build;
+      const jsx = (type: string, props: Record<string, unknown>) => ({ type, ...props });
+      const names = { JC: "row", By: "action", zd: "button", K: "text", w: "cancel", h: "confirm" };
+      for (const [l, type] of [
+        ["default", "action"],
+        ["destructive", "button"],
+      ]) {
+        const row: unknown = runInNewContext(yield* read("assets/confirm.js"), {
+          ...names,
+          Q: { jsx, jsxs: jsx },
+          u: true,
+          l,
+        });
+        expect(row).toMatchObject({
+          type: "row",
+          "data-t3-shortcuts-confirm": "",
+          children: ["cancel", { type, onClick: "confirm" }],
+        });
       }
     }),
   );

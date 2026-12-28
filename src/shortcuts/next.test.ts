@@ -241,6 +241,13 @@ describe("the key", () => {
     expect(hints()).toStrictEqual([]);
     expect(next()).toBe(true);
     expect(clicks).toStrictEqual([]);
+    // It is back without a click, and without a wait.
+    hasFocus.mockReturnValue(true);
+    window.dispatchEvent(new Event("focus"));
+    expect(hints()).toStrictEqual(["status-b ⇧⌘Y"]);
+    hasFocus.mockReturnValue(false);
+    window.dispatchEvent(new Event("blur"));
+    expect(hints()).toStrictEqual([]);
   });
 
   it("moves to the next thread, and goes away with the last request", async () => {

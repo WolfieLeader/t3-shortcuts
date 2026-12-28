@@ -1,5 +1,5 @@
 // Opens the next thread that waits for an approval: Cmd+Shift+Y, or Ctrl+Shift+Y outside macOS.
-import { hasModifier, isMac, isTypingElsewhere } from "./answer.ts";
+import { hasModifier, isMac, isTypingElsewhere, onWindowFocus } from "./answer.ts";
 
 /** The threads in T3's sidebar, not the headings of groups. T3 keeps them in the page while the sidebar is closed. */
 const threadRows = "[data-app-sidebar] [data-thread-item] [data-sidebar-row]";
@@ -36,6 +36,7 @@ export const startNext = () => {
   let timer: number | undefined;
   /** Shows the key on the thread that it opens, and keeps looking for as long as a thread waits. */
   const update = () => {
+    window.clearTimeout(timer);
     timer = undefined;
     const next = isTypingElsewhere(document.activeElement) ? undefined : findNext();
     const status = next?.querySelector(approvalIcon)?.closest("svg")?.parentElement;
@@ -48,6 +49,7 @@ export const startNext = () => {
   new MutationObserver(() => {
     timer ??= window.setTimeout(update, 100);
   }).observe(document.body, { childList: true, subtree: true });
+  onWindowFocus(update);
 
   let opened = false;
   window.addEventListener(

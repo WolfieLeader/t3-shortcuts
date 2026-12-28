@@ -223,6 +223,15 @@ describe("inline composer keys", () => {
     expect(inline("#permissions")).toBeNull();
   });
 
+  it("looks again when the window gets the focus, without a click", async () => {
+    keys["modelPicker.toggle"] = null;
+    await wait(100);
+    expect(inline("#model")).toBeNull();
+    keys["modelPicker.toggle"] = "⇧⌘M";
+    window.dispatchEvent(new Event("focus"));
+    expect(inline("#model")).toBe("⇧⌘M");
+  });
+
   it("hides inline keys when disabled, when a dialog or command palette is open, or when focus enters the terminal", async () => {
     await wait(100);
     find("#mic").setAttribute("aria-disabled", "true");

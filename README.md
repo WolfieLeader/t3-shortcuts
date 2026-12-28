@@ -20,6 +20,7 @@
 ## Highlights ✨
 
 - **Approve and decline by key** — `⌘ Enter` and `⌘ Backspace`, or `Ctrl` on Windows and Linux
+- **Confirm T3's own questions by key** — `⌘ Enter` on "Delete thread …?" and the like, and `Esc` cancels
 - **Go to the next thread that waits for you** — `⌘ ⇧ Y`, then answer it
 - **Delete or un-settle a settled thread** — `⌘ ⇧ Backspace` deletes (T3 asks first), and `Un-settle` shows its key next to it
 - **Pick effort, provider, permissions and options by number** — `⌘ ⇧ M`, then `⌥ 1` or `⌥ ⇧ 1`; `1`–`9` or `⌥ 1`–`⌥ 9` in option and permissions menus; `⌥ 1`–`⌥ 9` stays working across multiple-choice questions even after focus leaves the message box
@@ -33,7 +34,7 @@
 
 ## Installation 📦
 
-Requires Node.js 22 or later, and T3 Code. Built for T3 Code 0.1.17.
+Requires Node.js 22 or later, and T3 Code. Built for T3 Code 0.1.18.
 
 ```bash
 npx t3-shortcuts
@@ -59,6 +60,7 @@ That is all: the shortcuts stay after each T3 update.
 | --- | --- | --- |
 | `⌘ Enter` | `Ctrl Enter` | Approves the request |
 | `⌘ Backspace` | `Ctrl Backspace` | Declines it |
+| `⌘ Enter` | `Ctrl Enter` | Confirms a question of T3, such as "Delete thread …?". `Esc` cancels it, which is T3's own key |
 | `⌘ ⇧ Y` | `Ctrl Shift Y` | Opens the next thread that waits for an approval. The sidebar shows the key on that thread |
 | `⌘ ⇧ Backspace` | `Ctrl Shift Backspace` | Deletes the open thread if it is settled. T3 asks first, unless you turned that off in its settings |
 | `⌥ 1` to `⌥ 9` | `Alt 1` to `Alt 9` | Picks an effort level in the open model picker (`⌘ ⇧ M`), an item in permissions or option menus, or an option in a multiple-choice question (even after focus leaves the message box) |
@@ -74,7 +76,8 @@ An answer can run a command on your computer, so a key works only when it is cle
 | On screen | What happens |
 | --- | --- |
 | The request appeared less than half a second ago | Nothing |
-| More than one request | Nothing, until one is left |
+| More than one request | It answers the one that shows the keys: the one with the focus, or else the first on screen. The next one gets them after that, and waits its own half a second |
+| A question of T3 that appeared less than half a second ago | Nothing |
 | A warning on the button | Use the mouse for that button |
 | Text or an image in the message box | What T3 always does |
 
@@ -111,7 +114,7 @@ T3 loads only one custom frontend. If you also use [T3 Usage Sidebar](https://gi
 
 ## How It Works 🔧
 
-This is an unofficial patch. It copies T3's web client on your computer, changes a few places in the copy, and writes the result as a [custom frontend](https://t3.codes/docs/custom-frontends). It marks the two buttons, gives the shortcuts T3's own way to delete a thread and to look up a key, shows the numbers in the sidebar, and loads the shortcuts. The installed app stays as it is.
+This is an unofficial patch. It copies T3's web client on your computer, changes a few places in the copy, and writes the result as a [custom frontend](https://t3.codes/docs/custom-frontends). It marks the two buttons and the ones under T3's questions, gives the shortcuts T3's own way to delete a thread and to look up a key, shows the numbers in the sidebar, and loads the shortcuts. The installed app stays as it is.
 
 If T3 changes the buttons, the patch stops and your current build stays. If it changes one of the other places, only what needs that place is left out. The background job (launchd or systemd) checks for a new T3 every five minutes. It never downloads anything.
 

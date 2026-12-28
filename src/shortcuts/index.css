@@ -1,4 +1,4 @@
-/* The key on Approve and Decline: faint at first, and brighter once it works. */
+/* The key on Approve and Decline, and on the buttons of T3's own questions: faint at first, and brighter once it works. */
 [data-t3-shortcuts-answer]::after {
   content: attr(data-t3-shortcuts-answer);
   font-size: 0.9em;
@@ -9,7 +9,7 @@
   opacity: 0.8;
 }
 
-/* The choices that a key picks in picker.ts. */
+/* The choices that a key picks in picker.ts, which marks the popup while its numbers work. */
 [data-model-picker-content] {
   counter-reset: t3-shortcuts-level t3-shortcuts-provider;
 }
@@ -19,9 +19,7 @@
 }
 
 /* The number is a part of the label, so nothing else in the row moves. */
-[data-slot="popover-popup"][data-open]:focus-within
-  [data-effort-level]:not(:disabled):nth-of-type(-n + 9)
-  > :first-child::after {
+[data-t3-shortcuts-picker][data-open] [data-effort-level]:not(:disabled):nth-of-type(-n + 9) > :first-child::after {
   margin-inline-start: 0.5em;
   font-size: 0.9em;
   content: var(--t3-shortcuts-alt) counter(t3-shortcuts-level);
@@ -33,7 +31,7 @@
 }
 
 /* Only the first one names the whole key, to keep the icons easy to see. */
-[data-slot="popover-popup"][data-open]:focus-within
+[data-t3-shortcuts-picker][data-open]
   [data-model-picker-provider]:nth-child(-n + 9 of :has(button:not(:disabled)))
   button::after {
   position: absolute;
@@ -45,9 +43,7 @@
   opacity: 0.6;
 }
 
-[data-slot="popover-popup"][data-open]:focus-within
-  [data-model-picker-provider]:nth-child(1 of :has(button:not(:disabled)))
-  button {
+[data-t3-shortcuts-picker][data-open] [data-model-picker-provider]:nth-child(1 of :has(button:not(:disabled))) button {
   padding-block-start: 0.5rem;
 
   &::after {
@@ -67,7 +63,7 @@
   counter-increment: t3-shortcuts-permission;
 }
 
-:is([data-slot="popover-popup"], [data-slot="menu-popup"])[data-open]:focus-within
+[data-t3-shortcuts-picker][data-open]
   [data-composer-permissions]
   [role="menuitemradio"]:not(:disabled, [data-disabled], [aria-disabled="true"]):nth-child(
     -n + 9 of :not(:disabled, [data-disabled], [aria-disabled="true"])
@@ -89,7 +85,7 @@
   counter-increment: t3-shortcuts-option;
 }
 
-:is([data-slot="popover-popup"], [data-slot="menu-popup"])[data-open][data-model-picker-option-menu]:focus-within
+[data-t3-shortcuts-picker][data-open][data-model-picker-option-menu]
   [role="menuitemradio"]:not(:disabled, [data-disabled], [aria-disabled="true"]):nth-child(
     -n + 9 of :not(:disabled, [data-disabled], [aria-disabled="true"])
   )::after {

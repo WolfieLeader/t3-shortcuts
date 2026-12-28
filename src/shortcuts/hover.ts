@@ -1,6 +1,7 @@
 // Adds T3's own keys to the hover text of buttons that have a key and don't say so,
 // and shows live inline keys on the main composer controls while they work.
 import { readAddress } from "./address.ts";
+import { onWindowFocus } from "./answer.ts";
 import { openDialog } from "./next.ts";
 
 declare global {
@@ -137,5 +138,6 @@ export const startHover = () => {
   updateInline();
   document.addEventListener("focusin", updateInline, { capture: true });
   document.addEventListener("focusout", updateInline, { capture: true });
+  onWindowFocus(updateInline);
   document.addEventListener("pointerover", updateTitle, { capture: true });
 };

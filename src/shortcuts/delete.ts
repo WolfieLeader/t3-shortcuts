@@ -1,6 +1,6 @@
 // Deletes the open thread if it is settled: Cmd+Shift+Backspace, or Ctrl+Shift+Backspace outside macOS. T3 asks first.
 import { readAddress, type Target } from "./address.ts";
-import { hasMessage, hasModifier, isMac, isTypingElsewhere } from "./answer.ts";
+import { hasMessage, hasModifier, isMac, isTypingElsewhere, onWindowFocus } from "./answer.ts";
 import { openDialog, openOverlay } from "./next.ts";
 
 declare global {
@@ -71,6 +71,7 @@ export const startDelete = () => {
   });
   document.addEventListener("focusin", schedule, { capture: true });
   document.addEventListener("focusout", schedule, { capture: true });
+  onWindowFocus(schedule);
 
   window.addEventListener(
     "keydown",

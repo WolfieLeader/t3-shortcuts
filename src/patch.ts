@@ -14,10 +14,15 @@ const answerButton = /onClick:\(\)=>\{[^{}]*\((?<request>[$\w]+),(?<option>[$\w]
 
 /**
  * What "Delete" does in T3's menu of a thread: `(x = async (target, title) => { … if (asksFirst) { … confirm([
- * title === null ? "Delete thread …`. It is this strict because a deleted thread is gone.
+ * title === null ? "Delete thread …`, or `return async (target, …` since T3 0.1.18. It is this strict because a deleted
+ * thread is gone.
  */
 const deleteThread =
-  /(?<=\()[$\w]+=async\((?<target>[$\w]+),(?<title>[$\w]+)\)=>\{let (?<failure>[$\w]+)=[$\w]+\(\k<target>,[$\w]+\);if\(\k<failure>\)return \k<failure>;let [$\w]+=[$\w]+\(\),(?<found>[$\w]+)=(?<thread>[$\w]+)\(\k<target>\);if\([$\w]+&&[$\w]+\)\{let [$\w]+=\k<found>\?\.thread\.title\?\?\k<title>\?\?[$\w]+\(\k<target>\)\?\.title\?\?null,[$\w]+=await [$\w]+\(\(\)=>[$\w]+\.dialogs\.confirm\(\[[$\w]+\([$\w]+===null\?[$\w]+\(`Delete thread /g;
+  /(?:(?<=\()[$\w]+=|(?<=\{return ))async\((?<target>[$\w]+),(?<title>[$\w]+)\)=>\{let (?<failure>[$\w]+)=[$\w]+\(\k<target>,[$\w]+\);if\(\k<failure>\)return \k<failure>;let [$\w]+=[$\w]+\(\),(?<found>[$\w]+)=(?<thread>[$\w]+)\(\k<target>\);if\([$\w]+&&[$\w]+\)\{let [$\w]+=\k<found>\?\.thread\.title\?\?\k<title>\?\?[$\w]+\(\k<target>\)\?\.title\?\?null,[$\w]+=await [$\w]+\(\(\)=>[$\w]+\.dialogs\.confirm\(\[[$\w]+\([$\w]+===null\?[$\w]+\(`Delete thread /g;
+
+/** The buttons under T3's question "Are you sure?": `<Footer>{cancel}{… ? <Action>Confirm</Action> : <Button>…`. */
+const confirmButtons =
+  /(?<=\.jsxs\)\([$\w]+,\{)(?=children:\[[$\w]+,[$\w]+&&[$\w]+===(?:"default"|`default`)\?\(0,[$\w]+\.jsx\)\([$\w]+,\{onClick:(?<confirm>[$\w]+),children:\(0,[$\w]+\.jsx\)\([$\w]+,\{_hash:`[0-9a-f]+`,children:`Confirm`\}\)\}\):\(0,[$\w]+\.jsx\)\([$\w]+,\{variant:[$\w]+,onClick:\k<confirm>,)/g;
 
 /**
  * Where T3's menu of a thread finds the key of an item: `label = command ? shortcutLabel(command) : null`. It has none
@@ -58,6 +63,11 @@ const extras = [
     name: "the key next to Delete in T3's menu",
     pattern: menuKey,
     text: ({ item }: Record<string, string>) => `${item}.id==="delete"?globalThis.t3ShortcutsDeleteKey?.():`,
+  },
+  {
+    name: "the keys that answer T3's own questions",
+    pattern: confirmButtons,
+    text: () => `"data-t3-shortcuts-confirm":"",`,
   },
   {
     name: "the numbers of the threads",
