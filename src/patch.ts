@@ -25,11 +25,30 @@ const confirmButtons =
   /(?<=\.jsxs\)\([$\w]+,\{)(?=children:\[[$\w]+,[$\w]+&&[$\w]+===(?:"default"|`default`)\?\(0,[$\w]+\.jsx\)\([$\w]+,\{onClick:(?<confirm>[$\w]+),children:\(0,[$\w]+\.jsx\)\([$\w]+,\{_hash:`[0-9a-f]+`,children:`Confirm`\}\)\}\):\(0,[$\w]+\.jsx\)\([$\w]+,\{variant:[$\w]+,onClick:\k<confirm>,)/g;
 
 /**
- * Where T3's menu of a thread finds the key of an item: `label = command ? shortcutLabel(command) : null`. It has none
- * for "Delete" and "Rename", and forgets the one for "Mark unread".
+ * Where T3's menu of a thread finds the key of an item: `label = command ? shortcutLabel(command) : null`. It has a
+ * command for some items only, and shows a key also for an item that is off.
  */
 const menuKey =
-  /(?<=let [$\w]+=[$\w]+\[(?<item>[$\w]+)\.id\],[$\w]+=)(?=[$\w]+\?(?<label>[$\w]+)\([$\w]+\):null;return [$\w]+\?\{\.\.\.\k<item>,detail:)/g;
+  /(?<=let (?<command>[$\w]+)=[$\w]+\[(?<item>[$\w]+)\.id\],[$\w]+=)(?=\k<command>\?(?<label>[$\w]+)\(\k<command>\):null;return [$\w]+\?\{\.\.\.\k<item>,detail:)/g;
+
+/** The start of the function with that place, which gets the items of the menu: `(items, shortcutLabel) => { return …`. */
+const menuItems =
+  /(?<=function [$\w]+\((?<items>[$\w]+),(?<label>[$\w]+)\)\{)(?=return \k<label>\?\k<items>\.map\((?<item>[$\w]+)=>\{let [$\w]+=[$\w]+\[\k<item>\.id\],)/g;
+
+/**
+ * T3's menu of the thread that is open, with what each item does: `(thread, …) => { return (shortcutLabel) => {
+ * if (thread === null) return null; const found = find(thread); if (!found) return null; const now = new Date(), …`.
+ */
+const menuReader =
+  /(?<=function [$\w]+\((?<thread>[$\w]+),[^()]*\)\{return )(?=[$\w]+=>\{if\(\k<thread>===null\)return null;let (?<found>[$\w]+)=[$\w]+\(\k<thread>\);if\(!\k<found>\)return null;let [$\w]+=new Date,)/g;
+
+/** What T3 copies a link with, which says so after a key: `async (reference, options) => { … writeText(reference.value, …`. */
+const copy =
+  /(?=async function (?<copy>[$\w]+)\((?<reference>[$\w]+),(?<options>[$\w]+)\)\{let [$\w]+=\k<reference>\.fragment\?[$\w]+\(\k<reference>\.fragment\):null;try\{await [$\w]+\(\k<reference>\.value,\k<reference>\.clipboardTarget,[^;]*&&\k<options>\?\.notifySuccess&&)/g;
+
+/** The keys in T3's settings, and T3's own for the other commands: `atom((get) => withDefaults(get(keybindings) ?? []))`. */
+const keybindings =
+  /(?<=return [$\w]+\((?<get>[$\w]+)=>[$\w]+\()(?=(?<yours>\k<get>\([$\w]+\)\?\?\[\])\)\)\}var [$\w]+=[$\w]+\(\{primaryEnvironmentIdAtom:)/g;
 
 /** T3 gives that menu its keys only for the open thread: `...clicked === open ? { shortcutLabel: … } : {}`. */
 const menuOfOpenThread = /(?<=\.\.\.)[$\w]+===[$\w]+(?=\?\{shortcutLabel:[$\w]+=>)/g;
@@ -64,10 +83,31 @@ const extras = [
       `globalThis.t3ShortcutsThread=${thread},globalThis.t3ShortcutsDelete=`,
   },
   {
-    name: "the keys next to Delete, Rename and Mark unread in T3's menu",
+    name: "the keys next to Archive, Copy, Delete, Mark unread and Rename in T3's menu",
     pattern: menuKey,
-    text: ({ item, label }: Record<string, string>) =>
-      `${item}.id==="delete"||${item}.id==="rename"?globalThis.t3ShortcutsMenuKey?.(${item}):${item}.id==="mark-unread"?${label}("thread.toggleRead"):`,
+    text: ({ item, label, command }: Record<string, string>) =>
+      `globalThis.t3ShortcutsMenuKey?globalThis.t3ShortcutsMenuKey(${item},${label},${command}):`,
+  },
+  {
+    name: "Copy thread ID outside the Copy other menu",
+    pattern: menuItems,
+    text: ({ items }: Record<string, string>) => `${items}=globalThis.t3ShortcutsMenuItems?.(${items})??${items};`,
+  },
+  {
+    name: "the key that archives the open thread",
+    pattern: menuReader,
+    text: ({ thread }: Record<string, string>) =>
+      `(globalThis.t3ShortcutsMenus??={})[\`\${${thread}?.environmentId}:\${${thread}?.threadId}\`]=`,
+  },
+  {
+    name: "the key that copies the ID of the open thread",
+    pattern: copy,
+    text: ({ copy: name }: Record<string, string>) => `globalThis.t3ShortcutsCopy=${name};`,
+  },
+  {
+    name: "the keys for Archive, Copy thread ID, Mark unread and Regenerate title",
+    pattern: keybindings,
+    text: ({ yours }: Record<string, string>) => `globalThis.t3ShortcutsKeybindings?.(${yours})??`,
   },
   {
     name: "the keys in the menu of a thread that is not open",

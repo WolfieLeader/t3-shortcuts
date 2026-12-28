@@ -17,7 +17,7 @@ const hint = "data-t3-shortcuts-delete";
 const unsettleHint = "data-t3-shortcuts-unsettle";
 
 /** The open thread, while the window has the focus and nothing in `blocker` is open. */
-const findThread = (blocker: string) => {
+export const findThread = (blocker: string) => {
   if (!document.hasFocus() || document.querySelector(blocker) !== null) return undefined;
   const target = readAddress();
   const found = target && window.t3ShortcutsThread?.(target);
