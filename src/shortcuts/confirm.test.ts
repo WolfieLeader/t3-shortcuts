@@ -25,8 +25,8 @@ const find = (selector: string) => {
 const remove = 'Delete thread "one"?';
 
 /** Asks the way T3 does: Cancel has the focus, and an answered question fades out before it is gone. */
-const ask = async (question = remove, { row = "data-t3-shortcuts-confirm", confirm = "" } = {}) => {
-  document.body.innerHTML = `<div data-slot="alert-dialog-popup" role="alertdialog" data-open><h2>${question}</h2>
+const ask = async (question = remove, { row = "data-t3-shortcuts-confirm", confirm = "", open = "data-open" } = {}) => {
+  document.body.innerHTML = `<div data-slot="alert-dialog-popup" role="alertdialog" ${open}><h2>${question}</h2>
     <div data-slot="alert-dialog-footer" ${row}>
       <button data-slot="alert-dialog-close" id="cancel">Cancel</button>
       <button data-slot="button" id="confirm" ${confirm}>Confirm</button>
@@ -222,4 +222,15 @@ it("shows the keys as soon as the window gets the focus, without a click, and hi
   hasFocus.mockReturnValue(false);
   window.dispatchEvent(new Event("blur"));
   expect(shown()).toStrictEqual(nothing);
+});
+
+it("shows the keys as soon as data-open is added to a mounted dialog", async () => {
+  await ask(remove, { open: "" });
+  expect(shown()).toStrictEqual(nothing);
+  find('[data-slot="alert-dialog-popup"]').setAttribute("data-open", "");
+  await Promise.resolve();
+  expect(shown()).toStrictEqual([
+    ["Esc", "Escape"],
+    ["⌘↵", null],
+  ]);
 });

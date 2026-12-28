@@ -50,9 +50,15 @@ export const startConfirm = () => {
     if (rows.length > 0) timer = window.setTimeout(update, 100);
   };
   new MutationObserver(() => {
-    // Before the question is painted, so that its buttons don't grow a moment later.
+    // Run right away so keys appear on the first frame when T3 mounts or toggles `data-open` on a dialog.
+    update();
     frame ??= window.requestAnimationFrame(update);
-  }).observe(document.body, { childList: true, subtree: true });
+  }).observe(document.body, {
+    childList: true,
+    subtree: true,
+    attributes: true,
+    attributeFilter: ["data-open", "disabled"],
+  });
   onWindowFocus(update);
 
   let held = false;
