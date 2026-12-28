@@ -80,15 +80,10 @@ beforeEach(async () => {
 it.each([
   ["MacIntel", "⌘↵", "Meta+Enter"],
   ["Win32", "Ctrl+↵", "Control+Enter"],
-])("shows the keys in the first frame on %s, and the one that confirms is faint until it works", async (...row) => {
+])("shows the keys immediately on %s", async (...row) => {
   const [system, label, key] = row;
   platform.mockReturnValue(system);
   await ask();
-  expect(shown()).toStrictEqual([
-    ["Esc", "Escape"],
-    [label, null],
-  ]);
-  await wait(600);
   expect(shown()).toStrictEqual([
     ["Esc", "Escape"],
     [label, key],
@@ -96,9 +91,8 @@ it.each([
 });
 
 describe("Cmd+Enter", () => {
-  it("confirms, although Cancel has the focus", async () => {
+  it("confirms immediately, although Cancel has the focus", async () => {
     await ask();
-    await wait(600);
     expect(press()).toBe(false);
     expect(presses).toStrictEqual([`confirm ${remove}`]);
   });
@@ -106,62 +100,17 @@ describe("Cmd+Enter", () => {
   it("is Ctrl outside macOS", async () => {
     platform.mockReturnValue("Linux x86_64");
     await ask();
-    await wait(600);
     expect(press()).toBe(true);
     expect(press({ metaKey: false, ctrlKey: true })).toBe(false);
     expect(presses).toStrictEqual([`confirm ${remove}`]);
   });
 
-  it("does nothing for half a second, also not what the browser does with Ctrl+Enter", async () => {
-    await ask();
-    await wait(400);
-    expect(press()).toBe(false);
-    expect(presses).toStrictEqual([]);
-  });
-
-  it("waits again when T3 asks something else in the same place", async () => {
-    await ask();
-    await wait(600);
-    find("h2").textContent = 'Delete thread "two"?';
-    expect(press()).toBe(false);
-    expect(presses).toStrictEqual([]);
-    await wait(600);
-    press();
-    expect(presses).toStrictEqual(['confirm Delete thread "two"?']);
-  });
-
-  it("waits again when T3 asks the same thing at once", async () => {
-    await ask();
-    await wait(600);
-    press();
-    await ask();
-    press();
-    expect(presses).toStrictEqual([`confirm ${remove}`]);
-  });
-
-  it("waits again when another question with the same text takes its place", async () => {
-    await ask();
-    await wait(600);
-    const popup = find('[role="alertdialog"]');
-    await ask();
-    expect(find('[role="alertdialog"]')).not.toBe(popup);
-    expect(find('[role="alertdialog"]').textContent).toBe(popup.textContent);
-    expect(press()).toBe(false);
-    expect(presses).toStrictEqual([]);
-    await wait(600);
-    press();
-    expect(presses).toStrictEqual([`confirm ${remove}`]);
-  });
-
   it("confirms once while it is held, and T3 never gets the repeats, which would send a message", async () => {
     await ask();
-    press({ repeat: true });
-    await wait(600);
     press();
     document.body.innerHTML = "";
     expect(press({ repeat: true })).toBe(false);
     await ask("Another question?");
-    await wait(600);
     expect(press({ repeat: true })).toBe(false);
     expect(presses).toStrictEqual([`confirm ${remove}`]);
   });
@@ -176,7 +125,6 @@ describe("Cmd+Enter", () => {
     ["Escape, which T3 handles", { key: "Escape", metaKey: false }],
   ])("is left to T3 with %s", async (_, keys) => {
     await ask();
-    await wait(600);
     expect(press(keys)).toBe(true);
     expect(presses).toStrictEqual([]);
   });
@@ -191,7 +139,6 @@ describe("no key works or is shown", () => {
   ])("%s", async (_, change, options) => {
     change();
     await ask(remove, options);
-    await wait(600);
     expect(shown()).toStrictEqual(nothing);
     expect(press()).toBe(true);
     expect(presses).toStrictEqual([]);
@@ -199,7 +146,6 @@ describe("no key works or is shown", () => {
 
   it("once the question fades out", async () => {
     await ask();
-    await wait(600);
     find("#cancel").click();
     expect(press()).toBe(true);
     expect(presses).toStrictEqual([`cancel ${remove}`]);
@@ -209,19 +155,18 @@ describe("no key works or is shown", () => {
 it("shows the keys as soon as the window gets the focus, without a click, and hides them when it loses it", async () => {
   hasFocus.mockReturnValue(false);
   await ask();
-  await wait(600);
+  expect(shown()).toStrictEqual(nothing);
   hasFocus.mockReturnValue(true);
   window.dispatchEvent(new Event("focus"));
   expect(shown()).toStrictEqual([
     ["Esc", "Escape"],
-    ["⌘↵", null],
+    ["⌘↵", "Meta+Enter"],
   ]);
-  press();
-  expect(presses).toStrictEqual([]);
-  await wait(600);
   hasFocus.mockReturnValue(false);
   window.dispatchEvent(new Event("blur"));
   expect(shown()).toStrictEqual(nothing);
+  expect(press()).toBe(true);
+  expect(presses).toStrictEqual([]);
 });
 
 it("shows the keys as soon as data-open is added to a mounted dialog", async () => {
@@ -231,6 +176,6 @@ it("shows the keys as soon as data-open is added to a mounted dialog", async () 
   await Promise.resolve();
   expect(shown()).toStrictEqual([
     ["Esc", "Escape"],
-    ["⌘↵", null],
+    ["⌘↵", "Meta+Enter"],
   ]);
 });

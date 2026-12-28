@@ -1,11 +1,7 @@
-/* The key on Approve and Decline, and on the buttons of T3's own questions: faint at first, and brighter once it works. */
+/* The key on Approve and Decline, and on the buttons of T3's own questions. */
 [data-t3-shortcuts-answer]::after {
   content: attr(data-t3-shortcuts-answer);
   font-size: 0.9em;
-  opacity: 0.35;
-}
-
-[data-t3-shortcuts-answer][aria-keyshortcuts]::after {
   opacity: 0.8;
 }
 

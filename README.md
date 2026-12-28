@@ -29,8 +29,7 @@
 - **Pick effort, provider, permissions and options by number** — `⌘ ⇧ M`, then `⌥ 1` or `⌥ ⇧ 1`; `1`–`9` or `⌥ 1`–`⌥ 9` in option and permissions menus; `⌥ 1`–`⌥ 9` stays working across multiple-choice questions even after focus leaves the message box
 - **See the number of each thread** — `⌘ 1` to `⌘ 9`, without holding `⌘`
 - **T3's own keys on buttons and on hover** — shown on the model, voice, Un-settle and (when visible) permissions buttons, plus on hover for Usage, Settle, Branch and more
-- **Always honest** — a key is shown only while it works, and faint until it does
-- **Hard to press by accident** — a request has to be on screen for half a second first
+- **Always honest** — a key is shown only while it works
 - **Works with [T3 Usage Sidebar](https://github.com/AdiY00/t3-usage-sidebar)** — one custom frontend has both
 - **Stays after T3 updates** — it adds itself again
 - **Private** — it presses T3's own buttons and sends nothing anywhere
@@ -94,13 +93,11 @@ An answer can run a command on your computer, so a key works only when it is cle
 
 | On screen | What happens |
 | --- | --- |
-| The request appeared less than half a second ago | Nothing |
 | More than one request | It answers the one that shows the keys: the one with the focus, or else the first on screen. That one keeps them until you answer it, scroll it away or focus another one, also when a new request appears above it |
-| T3 is still sending your answer | Nothing, however often you press. The next request gets the keys once this one is gone, and waits its own half a second |
+| T3 is still sending your answer | Nothing, however often you press. The next request gets the keys once this one is gone |
 | The focus is in a side chat | It answers only a request in that side chat, never one in the main thread. With the focus elsewhere, the main thread goes first |
 | You are typing in a search, a file or the terminal | Nothing, and the buttons show no keys |
 | A dialog of T3 is open | No request is answered. If it is a question, `⌘ Enter` confirms that |
-| A question of T3 that appeared less than half a second ago | Nothing |
 | A warning on the button | Use the mouse for that button |
 | Text or an image in the message box | What T3 always does. `⌘ ⇧ Backspace` deletes no thread then, and `⌘ ⌥ Backspace` archives none |
 
