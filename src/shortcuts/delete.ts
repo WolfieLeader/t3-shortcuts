@@ -1,7 +1,7 @@
 // Deletes the open thread if it is settled: Cmd+Shift+Backspace, or Ctrl+Shift+Backspace outside macOS. T3 asks first.
 import { readAddress, type Target } from "./address.ts";
-import { hasMessage, hasModifier, isMac, isTypingElsewhere, onWindowFocus } from "./answer.ts";
-import { openDialog, openOverlay } from "./next.ts";
+import { hasMessage, hasModifier, isMac, onWindowFocus } from "./answer.ts";
+import { deepActiveElement, isTypingElsewhere, openDialog, openOverlay, targetOf } from "./focus.ts";
 
 declare global {
   interface Window {
@@ -18,15 +18,15 @@ const statusLine = "[data-chat-thread-status-line]";
 const hint = "data-t3-shortcuts-delete";
 const unsettleHint = "data-t3-shortcuts-unsettle";
 
-/** Whether the open thread is settled and no overlay blocks T3's settle shortcut. */
+/** The open thread if it is settled, the window has the focus, and no overlay blocks T3's settle shortcut. */
 const isSettled = (blocker = openDialog) => {
-  if (document.querySelector(blocker) !== null) return undefined;
+  if (!document.hasFocus() || document.querySelector(blocker) !== null) return undefined;
   const target = readAddress();
   const found = target && window.t3ShortcutsThread?.(target);
   return found?.thread.settledOverride === "settled" ? target : undefined;
 };
 
-const findSettled = () => (hasMessage() ? undefined : isSettled(openDialog));
+const findSettled = () => (hasMessage() || isTypingElsewhere(deepActiveElement()) ? undefined : isSettled(openDialog));
 
 /** The key, while it works. */
 const readKey = () => findSettled() && (isMac() ? "⇧⌘⌫" : "Ctrl+Shift+⌫");
@@ -40,6 +40,7 @@ export const startDelete = () => {
   window.t3ShortcutsDeleteKey = readKey;
   let timer: number | undefined;
   const update = () => {
+    window.clearTimeout(timer);
     timer = undefined;
     const line = document.querySelector(statusLine);
     const key = readKey();
@@ -71,12 +72,12 @@ export const startDelete = () => {
   });
   document.addEventListener("focusin", schedule, { capture: true });
   document.addEventListener("focusout", schedule, { capture: true });
-  onWindowFocus(schedule);
+  onWindowFocus(update);
 
   window.addEventListener(
     "keydown",
     (event) => {
-      if (event.key !== "Backspace" || !hasModifier(event, true) || isTypingElsewhere(event.target)) return;
+      if (event.key !== "Backspace" || !hasModifier(event, true) || isTypingElsewhere(targetOf(event))) return;
       const target = findSettled();
       if (target === undefined) return;
       event.preventDefault();

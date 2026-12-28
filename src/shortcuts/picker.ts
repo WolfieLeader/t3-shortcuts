@@ -4,7 +4,7 @@
 // In question prompts, Option+1-9 keeps working even after focus leaves the composer.
 // Outside macOS, Option is Alt.
 import { isMac, isVisible, onWindowFocus } from "./answer.ts";
-import { openDialog } from "./next.ts";
+import { closestOf, deepActiveElement, openDialog, targetOf } from "./focus.ts";
 
 /** T3's popovers and menus, such as the model picker, permissions menu, and model option menus. */
 const openPopup = ':is([data-slot="popover-popup"], [data-slot="menu-popup"])[data-open]';
@@ -35,7 +35,7 @@ const numberOf = ({ code }: KeyboardEvent) => Number(/^Digit(?<number>[1-9])$/.e
  * it. Then it is the last popup that opened, so that you don't have to click it first.
  */
 const findPopup = (focus: Element | null) => {
-  if (focus !== null && focus !== document.body) return focus.closest(openPopup);
+  if (focus !== null && focus !== document.body) return closestOf(focus, openPopup);
   if (document.querySelector(openDialog) !== null) return null;
   const popups = [...document.querySelectorAll(openPopup)];
   return popups.findLast((popup) => popup.querySelector(`${effortLevels}, ${menuOptions}, ${providers}`)) ?? null;
@@ -47,17 +47,18 @@ const findChoices = (event: KeyboardEvent): HTMLElement[] => {
   const bare = hasNoModifier(event);
   if (!alt && !bare) return [];
 
-  const element = event.target instanceof Element ? event.target : null;
+  const element = targetOf(event);
   const popup = findPopup(element);
   if (popup !== null) {
     if (alt && event.shiftKey) return [...popup.querySelectorAll<HTMLElement>(providers)];
-    if (bare && element?.closest(textInput) !== null) return [];
+    if (bare && closestOf(element, textInput) !== null) return [];
     const options = [...popup.querySelectorAll<HTMLElement>(menuOptions)];
     return options.length > 0 ? options : [...popup.querySelectorAll<HTMLElement>(effortLevels)];
   }
 
   if (!alt || event.shiftKey) return [];
-  if (element?.closest(outsideQuestion) !== null || document.querySelector(openDialog) !== null) return [];
+  if (element === null || closestOf(element, outsideQuestion) !== null || document.querySelector(openDialog) !== null)
+    return [];
   return [...document.querySelectorAll<HTMLElement>(questionOptions)].filter(isVisible);
 };
 
@@ -72,7 +73,7 @@ export const startPicker = () => {
   const update = () => {
     window.clearTimeout(timer);
     timer = undefined;
-    const popup = findPopup(document.activeElement);
+    const popup = document.hasFocus() ? findPopup(deepActiveElement()) : null;
     for (const shown of document.querySelectorAll(`[${hint}]`)) {
       if (shown !== popup) shown.removeAttribute(hint);
     }

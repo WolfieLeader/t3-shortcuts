@@ -76,7 +76,11 @@ An answer can run a command on your computer, so a key works only when it is cle
 | On screen | What happens |
 | --- | --- |
 | The request appeared less than half a second ago | Nothing |
-| More than one request | It answers the one that shows the keys: the one with the focus, or else the first on screen. The next one gets them after that, and waits its own half a second |
+| More than one request | It answers the one that shows the keys: the one with the focus, or else the first on screen. That one keeps them until you answer it, scroll it away or focus another one, also when a new request appears above it |
+| T3 is still sending your answer | Nothing, however often you press. The next request gets the keys once this one is gone, and waits its own half a second |
+| The focus is in a side chat | It answers only a request in that side chat, never one in the main thread. With the focus elsewhere, the main thread goes first |
+| You are typing in a search, a file or the terminal | Nothing, and the buttons show no keys |
+| A dialog of T3 is open | No request is answered. If it is a question, `⌘ Enter` confirms that |
 | A question of T3 that appeared less than half a second ago | Nothing |
 | A warning on the button | Use the mouse for that button |
 | Text or an image in the message box | What T3 always does |

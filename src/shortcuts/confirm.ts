@@ -1,5 +1,6 @@
 // Answers T3's own questions, such as "Delete thread …?": Cmd+Enter confirms, or Ctrl+Enter outside macOS.
-// T3 itself cancels with Escape, and with Enter while Cancel has the focus, which is where it starts.
+// T3 itself cancels with Escape, and with Enter while Cancel has the focus. It usually starts there, but T3 starts some
+// questions on the other button, such as the one before an app update.
 import { delay, hasModifier, hint, isMac, isVisible, onWindowFocus } from "./answer.ts";
 
 /** The patch marks the row with the two buttons. A question that fades out keeps its keys, so that it doesn't move. */
@@ -15,14 +16,15 @@ const show = (button: Element | null, label: string, key: string, works: boolean
 
 export const startConfirm = () => {
   /** The question on screen, and since when. T3 can use the same buttons for the next question. */
-  let asked = { text: "", since: 0 };
+  let asked: { popup: Element | null; text: string; since: number } = { popup: null, text: "", since: 0 };
   const look = () => {
     const rows = document.hasFocus() ? [...document.querySelectorAll(openRow)] : [];
     const button = rows
       .map((row) => row.querySelector<HTMLButtonElement>(confirmButton))
       .find((it) => it && isVisible(it));
-    const text = button?.closest('[data-slot="alert-dialog-popup"]')?.textContent ?? "";
-    if (text !== asked.text) asked = { text, since: performance.now() };
+    const popup = button?.closest('[data-slot="alert-dialog-popup"]') ?? null;
+    const text = popup?.textContent ?? "";
+    if (popup !== asked.popup || text !== asked.text) asked = { popup, text, since: performance.now() };
     return { button, ready: performance.now() - asked.since >= delay };
   };
 
@@ -63,7 +65,7 @@ export const startConfirm = () => {
         held = button !== undefined;
         if (ready) button?.click();
         // The next question has to be on screen for the whole time again, even when it is the same one.
-        if (ready) asked = { text: "", since: 0 };
+        if (ready) asked = { popup: null, text: "", since: 0 };
       }
       // Too early it does nothing: outside macOS, the browser would press the button with the focus. T3 must not see
       // the repeats either, because it sends a message with this key.

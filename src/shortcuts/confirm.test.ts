@@ -139,6 +139,20 @@ describe("Cmd+Enter", () => {
     expect(presses).toStrictEqual([`confirm ${remove}`]);
   });
 
+  it("waits again when another question with the same text takes its place", async () => {
+    await ask();
+    await wait(600);
+    const popup = find('[role="alertdialog"]');
+    await ask();
+    expect(find('[role="alertdialog"]')).not.toBe(popup);
+    expect(find('[role="alertdialog"]').textContent).toBe(popup.textContent);
+    expect(press()).toBe(false);
+    expect(presses).toStrictEqual([]);
+    await wait(600);
+    press();
+    expect(presses).toStrictEqual([`confirm ${remove}`]);
+  });
+
   it("confirms once while it is held, and T3 never gets the repeats, which would send a message", async () => {
     await ask();
     press({ repeat: true });

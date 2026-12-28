@@ -2,7 +2,7 @@
 // and shows live inline keys on the main composer controls while they work.
 import { readAddress } from "./address.ts";
 import { onWindowFocus } from "./answer.ts";
-import { openDialog } from "./next.ts";
+import { openDialog } from "./focus.ts";
 
 declare global {
   interface Window {
@@ -10,6 +10,9 @@ declare global {
     t3ShortcutsKey?: (command: string) => string | null | undefined;
   }
 }
+
+/** T3's label for the key of a command, while the key works. */
+const keyOf = (command: string) => (document.hasFocus() ? window.t3ShortcutsKey?.(command) : undefined);
 
 const messageBox = '[data-slot="composer-shell"]';
 const inlineHint = "data-t3-shortcuts-inline";
@@ -66,7 +69,7 @@ const updateTooltip = (tooltip: Element) => {
   if (button === null) return;
   const command = commandOf(button, withTooltip);
   const works = command !== undefined && (command !== "thread.settle" || isOpenThread(button));
-  const key = works ? window.t3ShortcutsKey?.(command) : undefined;
+  const key = works ? keyOf(command) : undefined;
   const text = tooltip.querySelector('[data-slot="tooltip-viewport"]');
   if (key) text?.setAttribute("data-t3-shortcuts-key", key);
   else text?.removeAttribute("data-t3-shortcuts-key");
@@ -77,18 +80,17 @@ const updateTitle = ({ target }: Event) => {
   const command = button === null ? undefined : commandOf(button, withoutTooltip);
   if (button === null || command === undefined) return;
   const name = button.getAttribute("aria-label") ?? "";
-  const key = window.t3ShortcutsKey?.(command);
+  const key = keyOf(command);
   // T3 writes "Permissions · ⇧⌘A" in the message box, and "Go back (⌘[)" everywhere else.
   if (key) button.setAttribute("title", button.matches(`${messageBox} *`) ? `${name} · ${key}` : `${name} (${key})`);
   else button.removeAttribute("title");
 };
 
 const updateInline = () => {
-  const blocked = document.querySelector(openDialog) !== null;
   const active = new Map<Element, string>();
-  if (!blocked && window.t3ShortcutsKey !== undefined) {
+  if (document.querySelector(openDialog) === null) {
     for (const [command, selector] of inlineButtons) {
-      const key = window.t3ShortcutsKey(command);
+      const key = keyOf(command);
       if (!key) continue;
       for (const button of document.querySelectorAll(selector)) {
         if (isEligibleInline(button)) active.set(button, key);
@@ -138,6 +140,6 @@ export const startHover = () => {
   updateInline();
   document.addEventListener("focusin", updateInline, { capture: true });
   document.addEventListener("focusout", updateInline, { capture: true });
-  onWindowFocus(updateInline);
+  onWindowFocus(update);
   document.addEventListener("pointerover", updateTitle, { capture: true });
 };

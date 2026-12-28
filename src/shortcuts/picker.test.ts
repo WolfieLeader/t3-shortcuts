@@ -1,11 +1,13 @@
 // @vitest-environment happy-dom
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { addFileEditor, pressIn } from "./fixtures.ts";
 import { startPicker } from "./picker.ts";
 
 const claude = ["Default", "Low", "Medium", "High", "Extra High", "Max"];
 let picks: string[] = [];
 const platform = vi.spyOn(navigator, "platform", "get").mockReturnValue("MacIntel");
+const hasFocus = vi.spyOn(document, "hasFocus").mockReturnValue(true);
 startPicker();
 let heard = false;
 document.addEventListener("keydown", () => (heard = true), { capture: true });
@@ -58,6 +60,7 @@ const press = (code: string, keys: KeyboardEventInit = {}) => {
 
 beforeEach(() => {
   picks = [];
+  hasFocus.mockReturnValue(true);
   document.body.innerHTML = '<div contenteditable="true" tabindex="0" data-testid="composer-editor"></div>';
 });
 
@@ -273,6 +276,14 @@ describe("question options with Option and a number", () => {
     expect(press("Digit1")).toBe(true);
     expect(picks).toStrictEqual([]);
   });
+
+  it("types a character in T3's file editor, which is in a shadow root", () => {
+    openQuestion(["First", "Second"]);
+    const editor = addFileEditor();
+    editor.focus();
+    expect(pressIn(editor, { code: "Digit1", altKey: true })).toBe(true);
+    expect(picks).toStrictEqual([]);
+  });
 });
 
 it.each([
@@ -332,6 +343,18 @@ describe("the numbers", async () => {
     expect(numbered("provider")).toHaveLength(accounts.length);
     find("[data-testid]").focus();
     expect([...numbered("effort-level"), ...numbered("provider")]).toStrictEqual([]);
+  });
+
+  it("are gone while the window has no focus, and back once it has", () => {
+    openPicker(claude);
+    hasFocus.mockReturnValue(false);
+    window.dispatchEvent(new Event("blur"));
+    expect([...numbered("effort-level"), ...numbered("provider")]).toStrictEqual([]);
+    expect(document.querySelector("[data-t3-shortcuts-picker]")).toBeNull();
+    hasFocus.mockReturnValue(true);
+    window.dispatchEvent(new Event("focus"));
+    expect(numbered("effort-level")).toHaveLength(claude.length);
+    expect(numbered("provider")).toHaveLength(accounts.length);
   });
 
   it("stay when T3 takes away what had the focus, and pick without a click first", () => {
