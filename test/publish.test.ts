@@ -33,6 +33,14 @@ const keyLookup =
 const threadNumbers =
   "r=()=>YX.getSnapshot()&&!Ime()&&JH(bX.getSnapshot(),e,{platform:navigator.platform,context:JX(t)})";
 const menuKeys = "function cF(e,t){return t?e.map(e=>{let n=sF[e.id],r=n?t(n):null;return r?{...e,detail:r}:e}):e}";
+/** T3's keys, from which it makes a list with its own for the other commands. */
+const keybindings =
+  "function Fj(e){let t=$(n=>n(e.config));return $(e=>Bj(e(t)??[]))}var Ij=Fj({primaryEnvironmentIdAtom:OQ,config:1})";
+/** T3's menu of the open thread, and what T3 copies a link with. */
+const menuReader =
+  "function RW(e,t,n){return A=>{if(e===null)return null;let j=um(e);if(!j)return null;let M=new Date,N=t;return{items:[j],run:n}}}";
+const copy =
+  "async function mB(e,t){let n=e.fragment?ru(e.fragment):null;try{await Zu(e.value,e.clipboardTarget,n?{f:n}:void 0)&&t?.notifySuccess&&pB(e.successTitle,e.description)}catch(t){console.error(t)}}";
 /** T3 opens that menu here, with keys only when the thread is the open one. */
 const threadMenu = "function menu(s,Vt){return cF(items,{...s===Vt?{shortcutLabel:e=>ev(T,e)}:{}}.shortcutLabel)}";
 
@@ -53,6 +61,7 @@ const setup = Effect.gen(function* () {
   yield* write("assets/chat.js", `let ${button};${menu}`);
   yield* write("assets/sidebar.js", `${threadNumbers};${menuKeys};${threadMenu}`);
   yield* write("assets/confirm.js", confirmButtons);
+  yield* write("assets/thread.js", `${keybindings};${menuReader}${copy}`);
   return {
     base,
     frontend,
@@ -73,7 +82,7 @@ layer(NodeServices.layer)("publish", (it) => {
       const page = yield* read("index.html");
       const version = /t3-shortcuts\.css\?v=(\w+)"/.exec(page)?.[1];
       const address = (file: string): [string, string] => [`/assets/${file}`, `/assets/${file}?v=${version}`];
-      const imports = Object.fromEntries(["chat.js", "confirm.js", "main.js", "sidebar.js"].map(address));
+      const imports = Object.fromEntries(["chat.js", "confirm.js", "main.js", "sidebar.js", "thread.js"].map(address));
       expect(page).toBe(
         `<head><script type="importmap">${JSON.stringify({ imports })}</script>` +
           `<script type="module" src="${address("t3-shortcuts.js")[1]}"></script>` +
@@ -324,21 +333,59 @@ layer(NodeServices.layer)("publish", (it) => {
           ev: (keybindings: string, command: string) => `${keybindings} ${command}`,
           ...shortcuts,
         });
-      const t3ShortcutsMenuKey = ({ id }: { id: string }) => `our ${id}`;
-      const all = JSON.stringify([
-        "yours thread.pin",
-        "yours thread.toggleRead",
-        "our rename",
-        "archive",
-        "our delete",
-      ]);
+      const t3ShortcutsMenuKey = ({ id }: { id: string }, labelOf: (command: string) => string, command?: string) =>
+        command === undefined ? `our ${id}` : `${labelOf(command)}!`;
+      const all = JSON.stringify(["yours thread.pin!", "our mark-unread", "our rename", "our archive", "our delete"]);
       const none = JSON.stringify(items.map(({ id }) => id));
       const working = { t3ShortcutsMenuKey, t3ShortcutsPressed: () => null };
       expect([open("open", working), open("other", working)]).toStrictEqual([all, all]);
       expect([open("open", { t3ShortcutsMenuKey }), open("other", { t3ShortcutsMenuKey })]).toStrictEqual([all, none]);
-      expect(open("open", {})).toBe(
-        JSON.stringify(["yours thread.pin", "yours thread.toggleRead", "rename", "archive", "delete"]),
-      );
+      expect(open("open", {})).toBe(JSON.stringify(["yours thread.pin", "mark-unread", "rename", "archive", "delete"]));
+      const t3ShortcutsMenuItems = (all: { id: string }[]) => all.slice(1);
+      expect([open("open", { t3ShortcutsMenuItems }), open("other", { t3ShortcutsMenuItems })]).toStrictEqual([
+        JSON.stringify(["mark-unread", "rename", "archive", "delete"]),
+        JSON.stringify(["mark-unread", "rename", "archive", "delete"]),
+      ]);
+    }),
+  );
+
+  it.effect("adds the new keys to those in T3's settings, and leaves the list as it was without them", () =>
+    Effect.gen(function* () {
+      const { build, read } = yield* setup;
+      yield* build;
+      const code = yield* read("assets/thread.js");
+      const list = (yours: string[] | null, shortcuts: Record<string, unknown>): unknown =>
+        runInNewContext(`${code};JSON.stringify(Ij(get))`, {
+          $: (read: unknown) => read,
+          Bj: (all: string[]) => ["T3's", ...all],
+          OQ: "",
+          get: () => yours,
+          ...shortcuts,
+        });
+      const t3ShortcutsKeybindings = (yours: string[]) => ["new", ...yours];
+      expect(list(["yours"], { t3ShortcutsKeybindings })).toBe(JSON.stringify(["T3's", "new", "yours"]));
+      expect(list(null, { t3ShortcutsKeybindings })).toBe(JSON.stringify(["T3's", "new"]));
+      expect(list(["yours"], {})).toBe(JSON.stringify(["T3's", "yours"]));
+      expect(list(null, {})).toBe(JSON.stringify(["T3's"]));
+    }),
+  );
+
+  it.effect("gives the shortcuts T3's menu of each thread, and T3's own way to copy", () =>
+    Effect.gen(function* () {
+      const { build, read } = yield* setup;
+      yield* build;
+      const code = `${yield* read("assets/thread.js")};
+        const none = RW(null)();
+        const one = RW({ environmentId: "local", threadId: "1" }, 0, "run 1");
+        RW({ environmentId: "local", threadId: "2" }, 0, "run 2");
+        JSON.stringify([none, t3ShortcutsMenus["local:1"] === one, t3ShortcutsMenus["local:2"](), t3ShortcutsCopy === mB])`;
+      const page = {
+        $: (read: unknown) => read,
+        Bj: () => [],
+        OQ: "",
+        um: ({ threadId }: { threadId: string }) => threadId,
+      };
+      expect(runInNewContext(code, page)).toBe(JSON.stringify([null, true, { items: ["2"], run: "run 2" }, true]));
     }),
   );
 

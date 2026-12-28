@@ -23,7 +23,9 @@
 - **Confirm T3's own questions by key** — `⌘ Enter` on "Delete thread …?" and the like, and `Esc` cancels
 - **Go to the next thread that waits for you** — `⌘ ⇧ Y`, then answer it
 - **Delete the open thread** — `⌘ ⇧ Backspace`, whether it is working, done or settled (T3 asks first). `Un-settle` shows its key next to it
-- **Keys in the menu of every thread** — right-click any thread: Pin, Settle, Rename and Delete show their keys, and a key pressed there is for that thread
+- **Copy the thread ID** — `⌘ ⌥ C`, or right-click a thread: Copy thread ID is next to Copy link, not in a submenu
+- **Archive, mark unread and regenerate the title by key** — `⌘ ⌥ Backspace`, `⌘ ⌥ U` and `⌘ ⌥ G`
+- **Keys in the menu of every thread** — right-click any thread to see the keys, and a key pressed there is for that thread
 - **Pick effort, provider, permissions and options by number** — `⌘ ⇧ M`, then `⌥ 1` or `⌥ ⇧ 1`; `1`–`9` or `⌥ 1`–`⌥ 9` in option and permissions menus; `⌥ 1`–`⌥ 9` stays working across multiple-choice questions even after focus leaves the message box
 - **See the number of each thread** — `⌘ 1` to `⌘ 9`, without holding `⌘`
 - **T3's own keys on buttons and on hover** — shown on the model, voice, Un-settle and (when visible) permissions buttons, plus on hover for Usage, Settle, Branch and more
@@ -64,6 +66,10 @@ That is all: the shortcuts stay after each T3 update.
 | `⌘ Enter` | `Ctrl Enter` | Confirms a question of T3, such as "Delete thread …?". `Esc` cancels it, which is T3's own key |
 | `⌘ ⇧ Y` | `Ctrl Shift Y` | Opens the next thread that waits for an approval. The sidebar shows the key on that thread |
 | `⌘ ⇧ Backspace` | `Ctrl Shift Backspace` | Deletes the open thread, whether it is working, done or settled. T3 asks first, unless you turned that off in its settings |
+| `⌘ ⌥ Backspace` | `Ctrl Alt H` | Archives the open thread, unless it is working. T3 asks first if you chose that in its settings |
+| `⌘ ⌥ C` | `Ctrl Alt C` | Copies the ID of the open thread. T3's own `⌘ ⇧ C` copies a link |
+| `⌘ ⌥ U` | `Ctrl Alt U` | Marks the open thread unread, or read again |
+| `⌘ ⌥ G` | `Ctrl Alt G` | Regenerates the title of the open thread |
 | `F2` | `F2` | Renames a thread, in its open menu. In the sidebar it is T3's own key |
 | `⌥ 1` to `⌥ 9` | `Alt 1` to `Alt 9` | Picks an effort level in the open model picker (`⌘ ⇧ M`), an item in permissions or option menus, or an option in a multiple-choice question (even after focus leaves the message box) |
 | `1` to `9` | `1` to `9` | Also picks an item in permissions and option menus (and effort levels once focus leaves search) |
@@ -75,10 +81,12 @@ T3 has keys of its own, and shows most of them only when you rest the mouse on a
 
 | | Its menu is open | No menu is open |
 | --- | --- | --- |
-| The open thread | Its keys work | Pin, Settle and Delete work |
+| The open thread | Its keys work | They all work, except `F2` |
 | Any other thread | Its keys work, for that thread | The keys are for the open thread |
 
-Mark unread and Regenerate title have no key until you give them one in T3's settings. T3 on Windows and Linux uses the system's menu, which shows no keys.
+T3 has commands for Mark unread and Regenerate title, but no keys. If you choose your own in T3's settings, those work instead. A key that you gave to something else there stays yours, and the menu doesn't show it. Archive is `H` outside macOS because `Ctrl Alt Backspace` can end your session on Linux.
+
+T3 on Windows and Linux uses the system's menu, which shows no keys.
 
 ## When a Key Does Nothing 🛡️
 
@@ -94,7 +102,7 @@ An answer can run a command on your computer, so a key works only when it is cle
 | A dialog of T3 is open | No request is answered. If it is a question, `⌘ Enter` confirms that |
 | A question of T3 that appeared less than half a second ago | Nothing |
 | A warning on the button | Use the mouse for that button |
-| Text or an image in the message box | What T3 always does. `⌘ ⇧ Backspace` deletes no thread then |
+| Text or an image in the message box | What T3 always does. `⌘ ⇧ Backspace` deletes no thread then, and `⌘ ⌥ Backspace` archives none |
 
 A queued message waits: while a request is on screen, `⌘ Enter` answers the request first.
 
@@ -129,7 +137,7 @@ T3 loads only one custom frontend. If you also use [T3 Usage Sidebar](https://gi
 
 ## How It Works 🔧
 
-This is an unofficial patch. It copies T3's web client on your computer, changes a few places in the copy, and writes the result as a [custom frontend](https://t3.codes/docs/custom-frontends). It marks the two buttons and the ones under T3's questions, gives the shortcuts T3's own way to delete a thread and to look up a key, gives the menu of every thread its keys, shows the numbers in the sidebar, and loads the shortcuts. The installed app stays as it is.
+This is an unofficial patch. It copies T3's web client on your computer, changes a few places in the copy, and writes the result as a [custom frontend](https://t3.codes/docs/custom-frontends). It marks the two buttons and the ones under T3's questions, gives the shortcuts T3's own way to delete a thread, to archive it, to copy and to look up a key, adds the new keys to T3's list, gives the menu of every thread its keys and Copy thread ID, shows the numbers in the sidebar, and loads the shortcuts. The installed app stays as it is.
 
 If T3 changes the buttons, the patch stops and your current build stays. If it changes one of the other places, only what needs that place is left out. The background job (launchd or systemd) checks for a new T3 every five minutes. It never downloads anything.
 

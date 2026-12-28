@@ -14,17 +14,27 @@ startMenu();
 let heard = false;
 document.addEventListener("keydown", () => (heard = true), { capture: true });
 
+/** T3's label for the key of a command. */
+const labels: Partial<Record<string, string>> = {
+  "t3Shortcuts.archiveThread": "⌥⌘Backspace",
+  "t3Shortcuts.copyThreadId": "⌥⌘C",
+  "thread.copyReference": "⇧⌘C",
+  "thread.pin": "⇧⌘P",
+  "thread.toggleRead": "⌥⌘U",
+};
+const labelOf = (command: string) => labels[command] ?? null;
+
 const clicked = vi.fn<(label: string) => void>();
 
 /** Opens T3's menu of a thread. The address stays on another one. */
 const openMenu = (items: readonly { id: string; label: string; detail?: string; disabled?: boolean }[]) => {
   const menu = document.createElement("div");
   menu.dataset["contextMenu"] = "true";
-  for (const { id, label, detail = window.t3ShortcutsMenuKey?.({ id }), disabled = false } of items) {
+  for (const { id, label, detail = window.t3ShortcutsMenuKey?.({ id }, labelOf), disabled = false } of items) {
     const item = document.createElement("button");
     item.disabled = disabled;
     item.append(label);
-    if (detail !== undefined) item.setAttribute("aria-label", `${label}, ${detail}`);
+    if (detail) item.setAttribute("aria-label", `${label}, ${detail}`);
     item.addEventListener("click", () => clicked(label));
     menu.append(item);
   }
@@ -45,7 +55,17 @@ beforeEach(() => {
   platform.mockReturnValue("MacIntel");
   clicked.mockClear();
   deleteOpenThread.mockReset().mockResolvedValue({ _tag: "Success" });
-  pressed.mockReset().mockImplementation(({ key }) => (key === "p" ? "⇧⌘P" : null));
+  pressed.mockReset().mockImplementation(({ key, altKey }) =>
+    labelOf(
+      {
+        p: "thread.pin",
+        c: "thread.copyReference",
+        ç: "t3Shortcuts.copyThreadId",
+        Backspace: altKey ? "t3Shortcuts.archiveThread" : "",
+        Dead: "thread.toggleRead",
+      }[key] ?? "",
+    ),
+  );
   Object.assign(window, {
     t3ShortcutsThread: () => ({ thread: {} }),
     t3ShortcutsDelete: deleteOpenThread,
@@ -59,6 +79,10 @@ describe("a key in an open menu", () => {
   const items = [
     { id: "pin", label: "Pin", detail: "⇧⌘P" },
     { id: "rename", label: "Rename…" },
+    { id: "copy-thread", label: "Copy link" },
+    { id: "copy-thread-id", label: "Copy thread ID" },
+    { id: "archive", label: "Archive" },
+    { id: "mark-unread", label: "Mark unread" },
     { id: "group:1", label: "F2" },
     { id: "delete", label: "Delete…" },
   ];
@@ -67,6 +91,10 @@ describe("a key in an open menu", () => {
     ["Pin", pinKeys],
     ["Rename…", { key: "F2" }],
     ["Delete…", deleteKeys],
+    ["Copy link", { key: "c", metaKey: true, shiftKey: true }],
+    ["Copy thread ID", { key: "ç", metaKey: true, altKey: true }],
+    ["Archive", { key: "Backspace", metaKey: true, altKey: true }],
+    ["Mark unread", { key: "Dead", metaKey: true, altKey: true }],
   ])("does what %s does, for the thread of the menu", (label, keys) => {
     openMenu(items);
     expect(press(keys)).toBe(false);
@@ -87,6 +115,7 @@ describe("a key in an open menu", () => {
     ["Backspace without Shift", { key: "Backspace", metaKey: true }],
   ])("leaves %s to T3", (_, keys) => {
     openMenu(items);
+    pressed.mockReturnValue(null);
     expect(press(keys)).toBe(true);
     expect(clicked).not.toHaveBeenCalled();
   });
@@ -114,12 +143,73 @@ describe("a key in an open menu", () => {
   });
 });
 
-it.each([
-  ["MacIntel", "⇧⌘⌫"],
-  ["Linux x86_64", "Ctrl+Shift+⌫"],
-])("names the keys of Delete and Rename on %s, unless the item is off", (system, key) => {
-  platform.mockReturnValue(system);
-  const keyOf = (id: string, disabled = false) => window.t3ShortcutsMenuKey?.({ id, disabled });
-  expect([keyOf("delete"), keyOf("rename"), keyOf("archive")]).toStrictEqual([key, "F2", undefined]);
-  expect([keyOf("delete", true), keyOf("rename", true)]).toStrictEqual([undefined, undefined]);
+describe("the key next to an item", () => {
+  const keyOf = (id: string, disabled = false, command?: string) =>
+    window.t3ShortcutsMenuKey?.({ id, disabled }, labelOf, command);
+
+  it.each([
+    ["MacIntel", "⇧⌘⌫"],
+    ["Linux x86_64", "Ctrl+Shift+⌫"],
+  ])("is ours for Delete and Rename on %s", (system, key) => {
+    platform.mockReturnValue(system);
+    expect([keyOf("delete"), keyOf("rename")]).toStrictEqual([key, "F2"]);
+  });
+
+  it("is the one of T3 for what has a command", () => {
+    expect(["copy-thread", "copy-thread-id", "mark-unread", "archive"].map((id) => keyOf(id))).toStrictEqual([
+      "⇧⌘C",
+      "⌥⌘C",
+      "⌥⌘U",
+      "⌥⌘⌫",
+    ]);
+    expect(keyOf("pin", false, "thread.pin")).toBe("⇧⌘P");
+  });
+
+  it("is missing for an item without a key, or one that is off", () => {
+    expect([keyOf("snooze"), keyOf("popout", false, "thread.popout")]).toStrictEqual([undefined, undefined]);
+    for (const id of ["delete", "rename", "archive", "copy-thread-id"]) expect(keyOf(id, true)).toBeUndefined();
+    expect(keyOf("regenerate-title", true, "thread.pin")).toBeUndefined();
+  });
+});
+
+describe("the items of the menu", () => {
+  const link = { id: "copy-thread", label: "Copy link" };
+  const threadId = { id: "copy-thread-id", label: "Thread ID" };
+  const branch = { id: "copy-branch", label: "Branch", separatorBefore: true };
+  const path = { id: "copy-path", label: "Path" };
+  const archive = { id: "archive", label: "Archive", separatorBefore: true };
+  const menuWith = (...children: readonly { id: string; label: string; separatorBefore?: boolean }[]) => [
+    link,
+    { id: "copy", label: "Copy other", children },
+    archive,
+  ];
+
+  it("have Copy thread ID next to Copy link, and the rest stays in Copy other", () => {
+    expect(window.t3ShortcutsMenuItems?.(menuWith(threadId, branch, path))).toStrictEqual([
+      link,
+      { id: "copy-thread-id", label: "Copy thread ID" },
+      { id: "copy", label: "Copy other", children: [{ ...branch, separatorBefore: false }, path] },
+      archive,
+    ]);
+  });
+
+  it("have no Copy other when only the path is left", () => {
+    expect(window.t3ShortcutsMenuItems?.(menuWith(threadId, { ...path, separatorBefore: true }))).toStrictEqual([
+      link,
+      { id: "copy-thread-id", label: "Copy thread ID" },
+      { id: "copy-path", label: "Copy path", separatorBefore: false },
+      archive,
+    ]);
+  });
+
+  it("keep the words of another language", () => {
+    const items = [{ id: "copy", label: "Autre copie", children: [{ ...threadId, label: "ID du fil" }] }];
+    expect(window.t3ShortcutsMenuItems?.(items)).toStrictEqual([
+      { id: "copy-thread-id", label: "Autre copie: ID du fil" },
+    ]);
+  });
+
+  it("stay as they are without a thread ID, such as for a draft", () => {
+    expect(window.t3ShortcutsMenuItems?.(menuWith(path, branch))).toStrictEqual(menuWith(path, branch));
+  });
 });
