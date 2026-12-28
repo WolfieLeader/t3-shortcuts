@@ -26,10 +26,13 @@ const confirmButtons =
 
 /**
  * Where T3's menu of a thread finds the key of an item: `label = command ? shortcutLabel(command) : null`. It has none
- * for "Delete".
+ * for "Delete" and "Rename", and forgets the one for "Mark unread".
  */
 const menuKey =
-  /(?<=let [$\w]+=[$\w]+\[(?<item>[$\w]+)\.id\],[$\w]+=)(?=[$\w]+\?[$\w]+\([$\w]+\):null;return [$\w]+\?\{\.\.\.\k<item>,detail:)/g;
+  /(?<=let [$\w]+=[$\w]+\[(?<item>[$\w]+)\.id\],[$\w]+=)(?=[$\w]+\?(?<label>[$\w]+)\([$\w]+\):null;return [$\w]+\?\{\.\.\.\k<item>,detail:)/g;
+
+/** T3 gives that menu its keys only for the open thread: `...clicked === open ? { shortcutLabel: … } : {}`. */
+const menuOfOpenThread = /(?<=\.\.\.)[$\w]+===[$\w]+(?=\?\{shortcutLabel:[$\w]+=>)/g;
 
 /**
  * When T3 shows the number of each thread: after a moment of holding Cmd, `held.getSnapshot() && !switcherOpen() && …`.
@@ -47,9 +50,10 @@ const keyLabel =
 
 /** Where T3 looks up a pressed key: `options.keybindings?.() ?? registry.get(keybindings), { …, ...focus(event) }`. */
 const keyLookup =
-  /function [$\w]+\([^()]*\)\{[^{}]*\{commands:[^{}]*\}[^{}]*\?\?(?<registry>[$\w]+)\.get\((?<keybindings>[$\w]+)\),\{[^.]*\.\.\.(?<focus>[$\w]+)\(/g;
+  /function [$\w]+\([^()]*\)\{[^{}]*\{commands:[^{}]*\}[^{}]*=(?<lookup>[$\w]+)\([^{}]*\?\?(?<registry>[$\w]+)\.get\((?<keybindings>[$\w]+)\),\{[^.]*\.\.\.(?<focus>[$\w]+)\(/g;
 
-const keysOnHover = "the keys on hover for Usage, Settle, Refresh, Branch, the address and Close tab";
+const keysOnHover =
+  "the keys on hover for Usage, Settle, Refresh, Branch, the address and Close tab, and in the menu of a thread that is not open";
 
 /** These matter less than the answers, so one that T3 changed is left out. */
 const extras = [
@@ -60,9 +64,16 @@ const extras = [
       `globalThis.t3ShortcutsThread=${thread},globalThis.t3ShortcutsDelete=`,
   },
   {
-    name: "the key next to Delete in T3's menu",
+    name: "the keys next to Delete, Rename and Mark unread in T3's menu",
     pattern: menuKey,
-    text: ({ item }: Record<string, string>) => `${item}.id==="delete"?globalThis.t3ShortcutsDeleteKey?.():`,
+    text: ({ item, label }: Record<string, string>) =>
+      `${item}.id==="delete"||${item}.id==="rename"?globalThis.t3ShortcutsMenuKey?.(${item}):${item}.id==="mark-unread"?${label}("thread.toggleRead"):`,
+  },
+  {
+    name: "the keys in the menu of a thread that is not open",
+    pattern: menuOfOpenThread,
+    // Only while `menu.ts` can look up a pressed key, because T3's own keys change the open thread.
+    text: () => "globalThis.t3ShortcutsPressed!==void 0||",
   },
   {
     name: "the keys that answer T3's own questions",
@@ -83,8 +94,9 @@ const extras = [
   {
     name: keysOnHover,
     pattern: keyLookup,
-    text: ({ registry, keybindings, focus }: Record<string, string>) =>
-      `globalThis.t3ShortcutsKey=command=>globalThis.t3ShortcutsLabel?.(${registry}.get(${keybindings}),command,{context:${focus}({target:document.activeElement})});`,
+    text: ({ lookup, registry, keybindings, focus }: Record<string, string>) =>
+      `globalThis.t3ShortcutsKey=command=>globalThis.t3ShortcutsLabel?.(${registry}.get(${keybindings}),command,{context:${focus}({target:document.activeElement})});` +
+      `globalThis.t3ShortcutsPressed=event=>globalThis.t3ShortcutsLabel?.(${registry}.get(${keybindings}),${lookup}(event,${registry}.get(${keybindings}),{}),{});`,
   },
 ];
 

@@ -5,10 +5,11 @@ import { startDelete } from "./delete.ts";
 import { addFileEditor, addPlace, pressIn } from "./fixtures.ts";
 
 const child = "thread:delegated-task:a%3Ab";
-/** What T3 knows: `settledOverride` of each thread. */
+/** What T3 knows: `settledOverride` of each thread. It is the same for a thread that works and one that is done. */
 const threads = new Map([
   ["local settled", "settled"],
-  ["local open", null],
+  ["local done", null],
+  ["local working", null],
   [`local ${child}`, "settled"],
 ]);
 const platform = vi.spyOn(navigator, "platform", "get");
@@ -49,12 +50,8 @@ const press = (keys: KeyboardEventInit = {}, target = document.body) => {
 
 const unsettleKey = vi.fn<(command: string) => string | null | undefined>(() => "⇧⌘S");
 
-/** The key next to "Settled", which is also the one in T3's menu. */
-const shown = () => {
-  const key = find("[data-chat-thread-status-line]").getAttribute("data-t3-shortcuts-delete");
-  expect(window.t3ShortcutsDeleteKey?.() ?? null).toBe(key);
-  return key;
-};
+/** The key next to "Settled". */
+const shown = () => find("[data-chat-thread-status-line]").getAttribute("data-t3-shortcuts-delete");
 
 /** The key before Un-settle in the settled banner (attached to the separator so hovering Un-settle doesn't underline it). */
 const shownUnsettle = () =>
@@ -75,9 +72,10 @@ beforeEach(async () => {
 });
 
 describe("the key", () => {
-  it("asks T3 to delete the settled thread that is open", () => {
+  it.each(["done", "working", "settled"])("asks T3 to delete the %s thread that is open", async (threadId) => {
+    await open(`/local/${threadId}`);
     expect(press()).toBe(false);
-    expect(remove.mock.calls).toStrictEqual([[{ environmentId: "local", threadId: "settled" }]]);
+    expect(remove.mock.calls).toStrictEqual([[{ environmentId: "local", threadId }]]);
   });
 
   it.each([
@@ -106,7 +104,7 @@ describe("the key", () => {
   });
 
   it.each([
-    ["a thread that isn't settled", "/local/open"],
+    ["a thread that T3 doesn't know", "/local/gone"],
     ["a new thread", "/draft/1"],
     ["the start page", "/"],
     ["a page with one name", "/settings"],
@@ -121,6 +119,10 @@ describe("the key", () => {
   it.each([
     ["a message is being written", () => (find('[data-testid="composer-editor"]').textContent = "text")],
     ["T3 asks something", () => document.body.insertAdjacentHTML("beforeend", dialog)],
+    [
+      "a menu is open, which can be the one of another thread",
+      () => document.body.insertAdjacentHTML("beforeend", '<div data-context-menu="true"></div>'),
+    ],
     ["T3 changed, so the patch left it out", () => Object.assign(window, { t3ShortcutsThread: undefined })],
   ])("is left to T3 while %s, and not shown", async (_, change) => {
     change();
@@ -168,6 +170,11 @@ describe("the key", () => {
 });
 
 describe("the hint", () => {
+  it.each(["done", "working"])("is not on the line of a side panel while the open thread is %s", async (threadId) => {
+    await open(`/local/${threadId}`);
+    expect([shown(), shownUnsettle()]).toStrictEqual([null, null]);
+  });
+
   it.each([
     ["MacIntel", "⇧⌘⌫"],
     ["Linux x86_64", "Ctrl+Shift+⌫"],
@@ -187,7 +194,7 @@ describe("the hint", () => {
   });
 
   it.each([
-    ["the thread is not settled (e.g. snoozed)", async () => open("/local/open")],
+    ["the thread is not settled (e.g. snoozed)", async () => open("/local/done")],
     [
       "a dialog is open",
       async () => {
@@ -237,7 +244,7 @@ describe("the hint", () => {
 
   it("looks again when the window gets the focus, without a click", async () => {
     unsettleKey.mockReturnValue("⌥⌘S");
-    history.replaceState(null, "", "/local/open");
+    history.replaceState(null, "", "/local/done");
     window.dispatchEvent(new Event("focus"));
     await vi.advanceTimersByTimeAsync(200);
     expect([shown(), shownUnsettle()]).toStrictEqual([null, null]);

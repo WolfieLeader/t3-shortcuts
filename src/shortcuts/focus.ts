@@ -9,9 +9,12 @@ const typingPlaces =
 export const openDialog = ["dialog", "alert-dialog", "command-dialog", "sheet"]
   .map((name) => `[data-slot="${name}-popup"]:is([data-open], [data-ending-style])`)
   .join();
+/** T3's menu of a thread or a project, which opens where you click. */
+export const contextMenu = "[data-context-menu]";
 /** Full overlay set that blocks T3's thread shortcuts such as settle/un-settle. */
 export const openOverlay = [
   openDialog,
+  contextMenu,
   ...["menu", "select", "popover", "combobox", "autocomplete"].map(
     (name) => `[data-slot="${name}-popup"]:is([data-open], [data-ending-style])`,
   ),

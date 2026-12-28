@@ -25,7 +25,7 @@ const menu = `f(M,{disabled:l,${answer},children:n})`;
 /** The places in T3 that the keys on hover need. The tooltip of the model button, and the label and the lookup of a key. */
 const modelName = "e.isComposerOwned?(0,Q.jsx)(`span`,{...ue,children:q}):(0,Q.jsx)(E,{label:oe,children:q})";
 const keyLabel =
-  "function UH(e,t,n){if(t===null)return null;let r=typeof n==`string`?{platform:n}:n;return e[t]+r.context.focus}";
+  "function UH(e,t,n){if(t===null)return null;let r=typeof n==`string`?{platform:n}:n;return e[t]+(r.context?.focus??'')}";
 const keyLookup =
   "function Tw(e,t){if(t.isComposing)return;let{commands:n,options:r}=e,i=rm(t,r.keybindings?.()??Y.get(Ci),{matchCommand:e=>n[e]!==void 0,readContext:()=>({...Sw(t),...r.context?.()})});return i}";
 
@@ -33,6 +33,8 @@ const keyLookup =
 const threadNumbers =
   "r=()=>YX.getSnapshot()&&!Ime()&&JH(bX.getSnapshot(),e,{platform:navigator.platform,context:JX(t)})";
 const menuKeys = "function cF(e,t){return t?e.map(e=>{let n=sF[e.id],r=n?t(n):null;return r?{...e,detail:r}:e}):e}";
+/** T3 opens that menu here, with keys only when the thread is the open one. */
+const threadMenu = "function menu(s,Vt){return cF(items,{...s===Vt?{shortcutLabel:e=>ev(T,e)}:{}}.shortcutLabel)}";
 
 const temporaryFolder = Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem;
@@ -49,7 +51,7 @@ const setup = Effect.gen(function* () {
   yield* write("index.html", '<head><script type="module" src="/assets/main.js"></script></head>');
   yield* write("assets/main.js", `(${remove}`);
   yield* write("assets/chat.js", `let ${button};${menu}`);
-  yield* write("assets/sidebar.js", `${threadNumbers};${menuKeys}`);
+  yield* write("assets/sidebar.js", `${threadNumbers};${menuKeys};${threadMenu}`);
   yield* write("assets/confirm.js", confirmButtons);
   return {
     base,
@@ -253,6 +255,11 @@ layer(NodeServices.layer)("publish", (it) => {
       expect(runInNewContext(`${yield* read("assets/keys.js")};${lookup};t3ShortcutsKey("usage.open")`, page)).toBe(
         "yours: ⌘U in the terminal",
       );
+      const pressed = 't3ShortcutsPressed({command:"usage.open"})+" "+t3ShortcutsPressed({command:null})';
+      const rm = ({ command }: { command: string | null }) => command;
+      expect(runInNewContext(`${yield* read("assets/keys.js")};${lookup};${pressed}`, { ...page, rm })).toBe(
+        "yours: ⌘U in  null",
+      );
       const model = {
         e: { isComposerOwned: true },
         ue: {},
@@ -303,27 +310,35 @@ layer(NodeServices.layer)("publish", (it) => {
     }),
   );
 
-  it.effect("adds the key to Delete in T3's menu of the open thread, while it works", () =>
+  it.effect("shows the keys in the menu of every thread, and only of the open one when they can't work there", () =>
     Effect.gen(function* () {
       const { build, read } = yield* setup;
       yield* build;
       const code = yield* read("assets/sidebar.js");
-      const items = [{ id: "pin" }, { id: "rename" }, { id: "delete" }];
-      const open = (menu: string, t3ShortcutsDeleteKey?: () => string | undefined): unknown =>
-        runInNewContext(`${code};JSON.stringify(${menu})`, {
+      const items = ["pin", "mark-unread", "rename", "archive", "delete"].map((id) => ({ id }));
+      const open = (thread: string, shortcuts: Record<string, unknown>): unknown =>
+        runInNewContext(`${code};JSON.stringify(menu("${thread}","open").map(({id,detail})=>detail??id))`, {
           items,
           sF: { pin: "thread.pin" },
-          label: (command: string) => `the key of ${command}`,
-          t3ShortcutsDeleteKey,
+          T: "yours",
+          ev: (keybindings: string, command: string) => `${keybindings} ${command}`,
+          ...shortcuts,
         });
-      const pin = { id: "pin", detail: "the key of thread.pin" };
-      expect(open("cF(items,label)", () => "⇧⌘⌫")).toBe(
-        JSON.stringify([pin, items[1], { id: "delete", detail: "⇧⌘⌫" }]),
+      const t3ShortcutsMenuKey = ({ id }: { id: string }) => `our ${id}`;
+      const all = JSON.stringify([
+        "yours thread.pin",
+        "yours thread.toggleRead",
+        "our rename",
+        "archive",
+        "our delete",
+      ]);
+      const none = JSON.stringify(items.map(({ id }) => id));
+      const working = { t3ShortcutsMenuKey, t3ShortcutsPressed: () => null };
+      expect([open("open", working), open("other", working)]).toStrictEqual([all, all]);
+      expect([open("open", { t3ShortcutsMenuKey }), open("other", { t3ShortcutsMenuKey })]).toStrictEqual([all, none]);
+      expect(open("open", {})).toBe(
+        JSON.stringify(["yours thread.pin", "yours thread.toggleRead", "rename", "archive", "delete"]),
       );
-      expect(open("cF(items,label)", () => undefined)).toBe(JSON.stringify([pin, items[1], items[2]]));
-      expect(open("cF(items,label)")).toBe(JSON.stringify([pin, items[1], items[2]]));
-      // T3 gives the menu of another thread no keys.
-      expect(open("cF(items)", () => "⇧⌘⌫")).toBe(JSON.stringify(items));
     }),
   );
 
