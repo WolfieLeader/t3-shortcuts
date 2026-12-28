@@ -34,7 +34,7 @@ const answers: Partial<Record<string, Answer>> = {
   acceptForSession: {
     key: "Enter",
     withOptionShift: true,
-    title: "Allow this call and matching ones for the rest of this session",
+    title: "Allow this call and later ones without asking. The agent decides which: it can be every command",
   },
   decline: { key: "Backspace", title: "Refuse this call and let the agent continue" },
 };
@@ -60,9 +60,13 @@ export const hasMessage = () =>
 
 const cardOf = (button: HTMLButtonElement) => button.closest(requestCard) ?? button.parentElement;
 
-/** While the menu of a request is open, T3 covers the page, but the request is still the one you are looking at. */
-const isReachable = (button: HTMLButtonElement) =>
-  isVisible(button) || Boolean(cardOf(button)?.querySelector(openMoreButton));
+/** While the menu of a request is open, T3 covers the page with a backdrop, so look through it for the button. */
+const isReachable = (button: HTMLButtonElement) => {
+  if (isVisible(button)) return true;
+  if (!cardOf(button)?.querySelector(openMoreButton)) return false;
+  const { left, top, width, height } = button.getBoundingClientRect();
+  return document.elementsFromPoint(left + width / 2, top + height / 2).some((element) => button.contains(element));
+};
 
 /** The request that the keys answer, and the side pane that had the focus then. */
 interface Target {
@@ -95,6 +99,7 @@ export const hasModifier = (event: KeyboardEvent, withShift = false, withAlt = f
   event.shiftKey === withShift &&
   event.altKey === withAlt &&
   !event.isComposing &&
+  !event.getModifierState("AltGraph") &&
   (isMac() ? event.metaKey && !event.ctrlKey : event.ctrlKey && !event.metaKey);
 
 /** Runs `update` when the window gets or loses the focus. No element does then, so `focusin` doesn't tell. */
@@ -172,8 +177,10 @@ export const startAnswer = () => {
     "pointerdown",
     (event) => {
       const more = closestOf(targetOf(event), moreButton);
-      pressing =
+      const onMore =
         event.button === 0 && findAll(answerButtons).some((button) => more !== null && cardOf(button)?.contains(more));
+      if (onMore) pressing = true;
+      else release();
     },
     { capture: true },
   );
@@ -186,15 +193,18 @@ export const startAnswer = () => {
   window.addEventListener(
     "keydown",
     (event) => {
+      if (pressing) return;
       const withOptionShift = hasModifier(event, true, true);
       if (!withOptionShift && !hasModifier(event)) return;
       if (!event.repeat) {
-        const button = isTypingElsewhere(targetOf(event))
-          ? undefined
-          : findButtons().find((ready) => {
-              const kind = kindOf(ready);
-              return kind?.key === event.key && Boolean(kind.withOptionShift) === withOptionShift;
-            });
+        const target = targetOf(event);
+        const button =
+          isTypingElsewhere(target) || closestOf(target, '[role="menuitem"]') !== null
+            ? undefined
+            : findButtons().find((ready) => {
+                const kind = kindOf(ready);
+                return kind?.key === event.key && Boolean(kind.withOptionShift) === withOptionShift;
+              });
         answered = button !== undefined;
         if (button) {
           answering = requestOf(button);

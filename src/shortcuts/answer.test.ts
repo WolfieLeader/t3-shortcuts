@@ -19,9 +19,20 @@ document.elementFromPoint = (x) => {
   const button = places()[x];
   return covered || button?.closest("[data-scrolled-away]") ? document.body : (button ?? null);
 };
+document.elementsFromPoint = (x) => {
+  if (x === -1) {
+    const confirm = document.querySelector("#confirm");
+    return confirm ? [confirm, document.body] : [document.body];
+  }
+  const button = places()[x];
+  if (!button || button.closest("[data-scrolled-away]")) return [document.body];
+  return covered ? [document.body, button] : [button, document.body];
+};
 vi.spyOn(HTMLButtonElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
   return new DOMRect(places().indexOf(this), 0, 0, 0);
 });
+// happy-dom maps getModifierState("AltGraph") to altKey, unlike Chromium where AltGraph is only true for AltGr.
+const modifierState = vi.spyOn(KeyboardEvent.prototype, "getModifierState");
 vi.useFakeTimers();
 startAnswer();
 startConfirm();
@@ -87,6 +98,7 @@ beforeEach(async () => {
   sending = 0;
   platform.mockReturnValue("MacIntel");
   hasFocus.mockReturnValue(true);
+  modifierState.mockReturnValue(false);
   document.body.innerHTML = `<main></main><input id="search" />
     <form data-chat-composer-form="true">
       <div contenteditable="true" data-testid="composer-editor"></div><button type="submit" disabled>Send</button>
@@ -560,5 +572,54 @@ describe("with Always allow this session and the menu next to it", () => {
     point("pointerdown", "#search");
     find("#search").focus();
     expect(shown()).toStrictEqual([]);
+  });
+
+  it("lets a highlighted menu item handle Enter instead of approving", async () => {
+    await requestWithMenu("one");
+    openMenu("one");
+    const menuItem = addPlace("role", "menuitem");
+    menuItem.focus();
+    expect(pressIn(menuItem, { key: "Enter", metaKey: true })).toBe(true);
+    expect(pressIn(menuItem, { key: "Enter", ...always })).toBe(true);
+    expect(answers).toStrictEqual([]);
+  });
+
+  it("does not answer a scrolled-away request just because its menu is open", async () => {
+    await requestWithMenu("one");
+    openMenu("one");
+    find("#one").setAttribute("data-scrolled-away", "");
+    await wait(100);
+    expect(shown()).toStrictEqual([]);
+    expect(press("Enter")).toBe(true);
+    expect(press("Enter", always)).toBe(true);
+    expect(answers).toStrictEqual([]);
+  });
+
+  it("ignores answer keys while the mouse is down on ..., and resumes polling after a click elsewhere", async () => {
+    await requestWithMenu("one");
+    await requestWithMenu("two");
+    point("pointerdown", "#two .more");
+    find("#two .more").focus();
+    expect(press("Enter")).toBe(true);
+    expect(answers).toStrictEqual([]);
+    point("pointerdown", "#search");
+    await wait(16);
+    expect(shown()).toStrictEqual(["decline two", "accept two", "acceptForSession two"]);
+  });
+
+  it("ignores AltGr+Shift+Enter on Windows", async () => {
+    platform.mockReturnValue("Win32");
+    await requestWithMenu("one");
+    const event = new KeyboardEvent("keydown", {
+      key: "Enter",
+      ctrlKey: true,
+      altKey: true,
+      shiftKey: true,
+      bubbles: true,
+      cancelable: true,
+    });
+    modifierState.mockImplementation((key) => key === "AltGraph");
+    find(messageBox).dispatchEvent(event);
+    expect(answers).toStrictEqual([]);
   });
 });
