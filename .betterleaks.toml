@@ -1,4 +1,4 @@
-# From kits/repo/betterleaks.toml of coding-kit v0.4.3 (0b067e7f). Betterleaks loads no config on its own, so the
+# From kits/repo/betterleaks.toml of coding-kit v0.5.0 (23f3b2c5). Betterleaks loads no config on its own, so the
 # pre-push hook and the security workflow pass --config.
 title = "coding-kit"
 minVersion = "2.0.3"
@@ -21,3 +21,12 @@ finding.confidence != "high" && matchesAny(attributes.path, [
 
 [extend]
 useDefault = true
+
+# The built-in `planetscale-api-token` reports a token only near its ID, so a token alone passed.
+[[rules]]
+id = "planetscale-service-token"
+description = "Found a PlanetScale service token, which can read and change databases."
+confidence = "high"
+regex = '''\bpscale_tkn_[\w=.-]{32,64}'''
+keywords = ["pscale_tkn_"]
+filter = '''entropy(finding["secret"]) <= 3.0 || !(finding["secret"] matches "[0-9]")'''

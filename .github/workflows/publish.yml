@@ -3,8 +3,15 @@ name: Publish
 # Run from main (Actions → Publish → Run workflow, or `gh workflow run publish.yml`) to publish `package.json`'s
 # version to npm and write its GitHub Release.
 # - `verify` runs on `main` with no secrets: checks the version isn't on npm yet, reads `CHANGELOG.md`, tests and packs.
-# - `publish` runs in the `npm` environment (restricted to `main`) with OIDC trusted publishing, and runs no repo code.
-# - `release` creates the `v<version>` tag and GitHub Release from `CHANGELOG.md`.
+# - `publish` runs in the `npm` environment (restricted to `main`) with OIDC trusted publishing, and runs no repo code. It
+#   refuses when `main` has moved on since the run started, because GitHub lets no workflow token make a release whose
+#   commit has other workflow files than `main` has now.
+# - `release` creates the `v<version>` tag and GitHub Release from `CHANGELOG.md`, and fails when the tag is at another
+#   commit than the tested one.
+# If `main` moves right after `publish`, and `release` fails while npm has the version, don't run it all again. A
+# maintainer whose token has the `workflow` scope finishes it, with the changelog section in a file:
+#   gh release create v<version> --target <sha> --title t3-shortcuts@<version> --notes-file <file>
+# The two checks are from kits/github-actions/templates/publish-npm.yml of coding-kit v0.5.0 (23f3b2c5).
 on:
   workflow_dispatch:
 
@@ -13,6 +20,11 @@ permissions: {}
 concurrency:
   group: publish-${{ github.ref }}
   cancel-in-progress: false
+
+# Named, bash also gets `pipefail`.
+defaults:
+  run:
+    shell: bash
 
 jobs:
   verify:
@@ -93,6 +105,13 @@ jobs:
         with:
           name: release
           path: release
+      - name: Refuse to publish when main has moved on
+        run: |
+          head=$(git ls-remote --exit-code "https://github.com/$GITHUB_REPOSITORY.git" refs/heads/main | cut -f1)
+          if [ "$head" != "$GITHUB_SHA" ]; then
+            echo "::error::main is at $head now, and this run tested $GITHUB_SHA. Run the workflow again on main."
+            exit 1
+          fi
       # A version such as 0.2.0-rc.1 must not become the one that npx installs. Without a tag npm makes the version
       # `latest`, and refuses one that is older than the current. With `--tag latest` it would not refuse.
       - run: npm publish ./release/package.tgz --provenance ${TAG:+--tag "$TAG"}
@@ -111,9 +130,34 @@ jobs:
         with:
           name: release
           path: release
-      - run: >-
-          gh release create "v$VERSION" --target "$GITHUB_SHA" --title "t3-shortcuts@$VERSION"
-          --notes-file release/notes.md --prerelease="$PRERELEASE"
+      - name: Create or update the GitHub Release
+        run: |
+          tag="v$VERSION"
+          args=(--target "$GITHUB_SHA" --title "t3-shortcuts@$VERSION" --notes-file release/notes.md --prerelease="$PRERELEASE")
+          tag_commit() { gh api "repos/$GH_REPO/commits/tags/$tag" --jq .sha; }
+          refuse_unless_tested() {
+            if [ "$1" != "$GITHUB_SHA" ]; then
+              echo "::error::The tag $tag is at $1, not at the tested commit $GITHUB_SHA."
+              exit 1
+            fi
+          }
+          # For a tag that exists GitHub ignores the target, so the release would name another commit.
+          if found=$(tag_commit 2> "$RUNNER_TEMP/tag.log"); then
+            refuse_unless_tested "$found"
+          elif ! grep -qE 'HTTP (404|422)' "$RUNNER_TEMP/tag.log"; then
+            cat "$RUNNER_TEMP/tag.log"
+            echo "::error::GitHub didn't say whether it has the tag $tag."
+            exit 1
+          fi
+          # A re-run edits the release it already made instead of failing.
+          if gh release view "$tag" > /dev/null 2>&1; then
+            gh release edit "$tag" "${args[@]}"
+          else
+            gh release create "$tag" "${args[@]}"
+          fi
+          # Asked again, because a tag can also come between the first answer and the release.
+          found=$(tag_commit)
+          refuse_unless_tested "$found"
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}

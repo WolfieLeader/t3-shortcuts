@@ -1,5 +1,5 @@
 #!/bin/sh
-# From kits/repo/tools/ubuntu.sh of coding-kit v0.4.3 (0b067e7f). Only the paths in these comments differ.
+# From kits/repo/tools/ubuntu.sh of coding-kit v0.5.0 (23f3b2c5). Only the paths in these comments differ.
 #
 # Installs the tools of tools.tsv on Ubuntu (amd64 or arm64), each at its pinned release and
 # checked against its pinned sha256 before anything is installed.

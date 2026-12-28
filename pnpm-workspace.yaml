@@ -2,6 +2,9 @@
 minimumReleaseAge: 1440
 minimumReleaseAgeStrict: true
 minimumReleaseAgeIgnoreMissingTime: false
+# Its npm release was checked against tag v0.5.0 (23f3b2c5). Remove this after 2026-12-29T22:27Z, when it is a day old.
+minimumReleaseAgeExclude:
+  - coding-kit@0.5.0
 blockExoticSubdeps: true
 strictDepBuilds: true
 trustPolicy: no-downgrade

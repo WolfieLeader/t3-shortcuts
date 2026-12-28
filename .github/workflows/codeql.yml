@@ -1,6 +1,6 @@
 name: CodeQL
 
-# From kits/github-actions/templates/codeql.yml of coding-kit v0.4.3 (0b067e7f). CodeQL's security-extended queries follow
+# From kits/github-actions/templates/codeql.yml of coding-kit v0.5.0 (23f3b2c5). CodeQL's security-extended queries follow
 # untrusted input across functions and files, and upload alerts to the Security tab.
 on:
   pull_request:
