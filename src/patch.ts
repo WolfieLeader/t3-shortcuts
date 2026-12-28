@@ -7,10 +7,21 @@ export const script = "t3-shortcuts.js";
 export const styles = "t3-shortcuts.css";
 
 /**
- * What T3's Approve and Decline buttons do: `onClick: () => { if (…) respond(requestId, option.decision) }`.
+ * What T3's answer buttons do: `onClick: () => { if (…) respond(requestId, option.decision) }`.
  * T3 minifies names, so they can be anything. The answers in the menu next to the buttons don't end in `}}`.
  */
 const answerButton = /onClick:\(\)=>\{[^{}]*\((?<request>[$\w]+),(?<option>[$\w]+)\.decision\)\}\}/g;
+
+/**
+ * Which answers T3 shows as buttons: `(option) => option.decision === "decline" || option.decision === "accept"`. It
+ * matches only together with the next one, so that "Always allow this session" is never in both places or in none.
+ */
+const inlineAnswers =
+  /(?<=function [$\w]+\((?<option>[$\w]+)\)\{return )(?=\k<option>\.decision===`decline`\|\|\k<option>\.decision===`accept`\}[^]{0,300}=>(?<other>[$\w]+)\.decision!==`decline`&&\k<other>\.decision!==`accept`&&)/g;
+
+/** Which answers go into the menu next to them, once the one above changed: all others. */
+const menuAnswers =
+  /(?<=\.decision===`acceptForSession`\|\|[^]{0,400}=>)(?=(?<option>[$\w]+)\.decision!==`decline`&&\k<option>\.decision!==`accept`&&)/g;
 
 /**
  * What "Delete" does in T3's menu of a thread: `(x = async (target, title) => { … if (asksFirst) { … confirm([
@@ -74,8 +85,20 @@ const keyLookup =
 const keysOnHover =
   "the keys on hover for Usage, Settle, Refresh, Branch, the address and Close tab, and in the menu of a thread that is not open";
 
+const alwaysAllow = "Always allow this session next to Approve";
+
 /** These matter less than the answers, so one that T3 changed is left out. */
 const extras = [
+  {
+    name: alwaysAllow,
+    pattern: inlineAnswers,
+    text: ({ option }: Record<string, string>) => `${option}.decision===\`acceptForSession\`||`,
+  },
+  {
+    name: alwaysAllow,
+    pattern: menuAnswers,
+    text: ({ option }: Record<string, string>) => `${option}.decision!==\`acceptForSession\`&&`,
+  },
   {
     name: "the key that deletes a thread",
     pattern: deleteThread,

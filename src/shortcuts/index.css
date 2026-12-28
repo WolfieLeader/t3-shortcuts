@@ -1,4 +1,4 @@
-/* The key on Approve and Decline, and on the buttons of T3's own questions. */
+/* The key on the answers to a request, and on the buttons of T3's own questions. */
 [data-t3-shortcuts-answer]::after {
   content: attr(data-t3-shortcuts-answer);
   font-size: 0.9em;

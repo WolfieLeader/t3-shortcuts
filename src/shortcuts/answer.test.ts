@@ -19,9 +19,20 @@ document.elementFromPoint = (x) => {
   const button = places()[x];
   return covered || button?.closest("[data-scrolled-away]") ? document.body : (button ?? null);
 };
+document.elementsFromPoint = (x) => {
+  if (x === -1) {
+    const confirm = document.querySelector("#confirm");
+    return confirm ? [confirm, document.body] : [document.body];
+  }
+  const button = places()[x];
+  if (!button || button.closest("[data-scrolled-away]")) return [document.body];
+  return covered ? [document.body, button] : [button, document.body];
+};
 vi.spyOn(HTMLButtonElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
   return new DOMRect(places().indexOf(this), 0, 0, 0);
 });
+// happy-dom maps getModifierState("AltGraph") to altKey, unlike Chromium where AltGraph is only true for AltGr.
+const modifierState = vi.spyOn(KeyboardEvent.prototype, "getModifierState");
 vi.useFakeTimers();
 startAnswer();
 startConfirm();
@@ -87,6 +98,7 @@ beforeEach(async () => {
   sending = 0;
   platform.mockReturnValue("MacIntel");
   hasFocus.mockReturnValue(true);
+  modifierState.mockReturnValue(false);
   document.body.innerHTML = `<main></main><input id="search" />
     <form data-chat-composer-form="true">
       <div contenteditable="true" data-testid="composer-editor"></div><button type="submit" disabled>Send</button>
@@ -462,4 +474,152 @@ it("confirms a question of T3 before a request, which stays blocked until the qu
   await wait(16);
   press("Enter");
   expect(answers).toStrictEqual(["accept one"]);
+});
+
+describe("with Always allow this session and the menu next to it", () => {
+  const always = { metaKey: true, altKey: true, shiftKey: true };
+  /** Adds what the patch and T3 show: a third button, and "..." for the other answers. */
+  const requestWithMenu = async (name: string, attributes = "") => {
+    await request(name);
+    find(`#${name}`).insertAdjacentHTML(
+      "beforeend",
+      `<button data-t3-shortcuts="acceptForSession ${name}" ${attributes}>Always allow this session</button>
+      <button class="more" aria-haspopup="menu">...</button>`,
+    );
+    await wait(16);
+  };
+  const point = (type: string, target: string) =>
+    find(target).dispatchEvent(new PointerEvent(type, { bubbles: true, button: 0 }));
+  /** T3 covers the page while a menu is open. */
+  const openMenu = (name: string) => {
+    find(`#${name} .more`).setAttribute("data-popup-open", "");
+    covered = true;
+  };
+
+  it.each([
+    ["MacIntel", "⌥⇧⌘↵", "Meta+Alt+Shift+Enter", always],
+    ["Win32", "Ctrl+Alt+Shift+↵", "Control+Alt+Shift+Enter", { ...always, metaKey: false, ctrlKey: true }],
+  ])("shows its key and answers once on %s", async (system, label, aria, keys) => {
+    platform.mockReturnValue(system);
+    await requestWithMenu("one");
+    expect(labels().at(-1)).toBe(label);
+    expect(hints().at(-1)).toBe(aria);
+    expect(press("Enter", keys)).toBe(false);
+    await request("two");
+    expect(press("Enter", { ...keys, repeat: true })).toBe(false);
+    expect(answers).toStrictEqual(["acceptForSession one"]);
+  });
+
+  it("leaves T3's own keys with Enter, and any other mix of keys, alone", async () => {
+    await requestWithMenu("one");
+    for (const keys of [
+      { shiftKey: true },
+      { altKey: true },
+      { ...always, metaKey: false },
+      { ...always, ctrlKey: true },
+    ])
+      expect(press("Enter", keys)).toBe(true);
+    expect(press("Backspace", always)).toBe(true);
+    expect(answers).toStrictEqual([]);
+  });
+
+  it("does nothing when T3 doesn't offer it, has a warning on it, or there is a message", async () => {
+    await request("one");
+    expect(press("Enter", always)).toBe(true);
+    find("#one").remove();
+    await requestWithMenu("two", 'aria-description="This allows everything"');
+    expect(labels()).toStrictEqual(["⌘⌫", "⌘↵"]);
+    expect(press("Enter", always)).toBe(true);
+    find("#two").remove();
+    await requestWithMenu("three");
+    find(messageBox).textContent = "wait";
+    expect(press("Enter", always)).toBe(true);
+    expect(answers).toStrictEqual([]);
+  });
+
+  it("says what each button does, unless T3 has a warning there", async () => {
+    await requestWithMenu("one", 'aria-description="This allows everything"');
+    const titles = [...document.querySelectorAll<HTMLButtonElement>("#one button")].map(({ title }) => title);
+    expect(titles).toStrictEqual(["Refuse this call and let the agent continue", "Allow only this call", "", ""]);
+  });
+
+  it("keeps the keys of the request whose menu is open, and they work", async () => {
+    await requestWithMenu("one");
+    await requestWithMenu("two");
+    openMenu("two");
+    await wait(100);
+    expect(shown()).toStrictEqual(["decline two", "accept two", "acceptForSession two"]);
+    expect(press("Backspace")).toBe(false);
+    expect(answers).toStrictEqual(["decline two"]);
+  });
+
+  it.each(["pointerup", "pointercancel"])("moves nothing while the mouse is down on ..., until %s", async (end) => {
+    await requestWithMenu("one");
+    await requestWithMenu("two");
+    const before = shown();
+    point("pointerdown", "#two .more");
+    find("#two .more").focus();
+    openMenu("two");
+    await wait(1000);
+    expect(shown()).toStrictEqual(before);
+    point(end, "body");
+    await wait(16);
+    expect(shown()).toStrictEqual(["decline two", "accept two", "acceptForSession two"]);
+  });
+
+  it("still moves the keys at once when the mouse is down elsewhere", async () => {
+    await requestWithMenu("one");
+    point("pointerdown", "#search");
+    find("#search").focus();
+    expect(shown()).toStrictEqual([]);
+  });
+
+  it("lets a highlighted menu item handle Enter instead of approving", async () => {
+    await requestWithMenu("one");
+    openMenu("one");
+    const menuItem = addPlace("role", "menuitem");
+    menuItem.focus();
+    expect(pressIn(menuItem, { key: "Enter", metaKey: true })).toBe(true);
+    expect(pressIn(menuItem, { key: "Enter", ...always })).toBe(true);
+    expect(answers).toStrictEqual([]);
+  });
+
+  it("does not answer a scrolled-away request just because its menu is open", async () => {
+    await requestWithMenu("one");
+    openMenu("one");
+    find("#one").setAttribute("data-scrolled-away", "");
+    await wait(100);
+    expect(shown()).toStrictEqual([]);
+    expect(press("Enter")).toBe(true);
+    expect(press("Enter", always)).toBe(true);
+    expect(answers).toStrictEqual([]);
+  });
+
+  it("ignores answer keys while the mouse is down on ..., and resumes polling after a click elsewhere", async () => {
+    await requestWithMenu("one");
+    await requestWithMenu("two");
+    point("pointerdown", "#two .more");
+    find("#two .more").focus();
+    expect(press("Enter")).toBe(true);
+    expect(answers).toStrictEqual([]);
+    point("pointerdown", "#search");
+    await wait(16);
+    expect(shown()).toStrictEqual(["decline two", "accept two", "acceptForSession two"]);
+  });
+
+  it("ignores AltGr+Shift+Enter on Windows", async () => {
+    platform.mockReturnValue("Win32");
+    await requestWithMenu("one");
+    const event = new KeyboardEvent("keydown", {
+      key: "Enter",
+      ctrlKey: true,
+      altKey: true,
+      shiftKey: true,
+      bubbles: true,
+      cancelable: true,
+    });
+    modifierState.mockImplementation((key) => key === "AltGraph");
+    find(messageBox).dispatchEvent(event);
+    expect(answers).toStrictEqual([]);
+  });
 });
