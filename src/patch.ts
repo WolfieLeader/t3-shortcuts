@@ -120,7 +120,7 @@ const extras = [
     name: "the key that archives the open thread",
     pattern: menuReader,
     text: ({ thread }: Record<string, string>) =>
-      `(globalThis.t3ShortcutsMenus??={})[\`\${${thread}?.environmentId}:\${${thread}?.threadId}\`]=`,
+      `(globalThis.t3ShortcutsMenus??=Object.create(null))[\`\${${thread}?.environmentId}:\${${thread}?.threadId}\`]=`,
   },
   {
     name: "the key that copies the ID of the open thread",
