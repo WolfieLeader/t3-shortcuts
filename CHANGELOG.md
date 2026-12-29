@@ -1,10 +1,11 @@
 # Changelog
 
-## Unreleased
+## 0.3.0
 
 - **Always allow this session without the menu:** it is a button next to Approve, and `⌥ ⇧ ⌘ Enter` (`Ctrl Alt Shift Enter` outside macOS) presses it. Cancel stays in the `…` menu.
 - **The `…` menu of a request stays open:** in a narrow window it closed as soon as you let go of the mouse, because the keys on the buttons went away and `…` moved. Now the keys stay while the menu is open, and still work.
 - **What each answer does:** rest the mouse on a button to read it.
+- **Hardened thread-menu lookup:** stores thread menu readers on a null-prototype object and checks `Object.hasOwn` before invoking them.
 
 ## 0.2.0
 
