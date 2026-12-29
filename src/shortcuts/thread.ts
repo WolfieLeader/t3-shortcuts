@@ -81,7 +81,10 @@ const copyId = () => {
 const archive = (event: KeyboardEvent) => {
   if (hasMessage() || isTypingElsewhere(targetOf(event)) || isTypingElsewhere(deepActiveElement())) return undefined;
   const target = findThread(openOverlay)?.target;
-  const menu = target && window.t3ShortcutsMenus?.[`${target.environmentId}:${target.threadId}`]?.();
+  const menus = window.t3ShortcutsMenus;
+  const key = target ? `${target.environmentId}:${target.threadId}` : "";
+  const readMenu = target && menus && Object.hasOwn(menus, key) ? menus[key] : undefined;
+  const menu = typeof readMenu === "function" ? readMenu() : null;
   const canArchive = menu?.items.some(({ id, disabled }) => id === "archive" && !disabled);
   return canArchive ? () => menu?.run("archive") : undefined;
 };

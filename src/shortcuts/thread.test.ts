@@ -123,6 +123,14 @@ describe("the key for Archive", () => {
     ["T3 has no Archive", () => Object.assign(window, menus({ items: [] }))],
     ["T3 has not loaded the thread", () => Object.assign(window, menus(null))],
     ["T3 changed, so the patch left it out", () => Object.assign(window, { t3ShortcutsMenus: undefined })],
+    [
+      "the menu entry lives only on the prototype",
+      () => {
+        const inherited = {};
+        Object.setPrototypeOf(inherited, { "local:open": () => ({ items, run }) });
+        Object.assign(window, { t3ShortcutsMenus: inherited });
+      },
+    ],
     ["a message is being written", () => document.querySelector('[data-testid="composer-editor"]')?.append("text")],
   ])("is left to T3 while %s", (_, change) => {
     change();
