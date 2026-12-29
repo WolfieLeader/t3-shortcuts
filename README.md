@@ -15,11 +15,11 @@
 
 </div>
 
-![An approval request with the keys on its Decline and Approve buttons](https://raw.githubusercontent.com/WolfieLeader/t3-shortcuts/main/assets/screenshot.png)
+<p align="center">
+  <img src="https://raw.githubusercontent.com/WolfieLeader/t3-shortcuts/main/assets/screenshot.png" width="820" alt="T3 Code showing inline approval shortcuts (Decline, Always allow this session, Approve), thread context menu shortcuts with top-level Copy thread ID, jump numbers, and composer shortcuts" />
+</p>
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/WolfieLeader/t3-shortcuts/main/assets/menu.png" width="230" alt="Thread context menu with keyboard shortcuts on every action and Copy thread ID at top level" />
-  &nbsp;&nbsp;
   <img src="https://raw.githubusercontent.com/WolfieLeader/t3-shortcuts/main/assets/confirm.png" width="460" alt="Confirmation dialog showing Esc on Cancel and Command+Enter on Confirm" />
 </p>
 
