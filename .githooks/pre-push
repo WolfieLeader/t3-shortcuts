@@ -1,7 +1,5 @@
 #!/bin/sh
 set -eu
-# From kits/repo/githooks of coding-kit v0.7.0 (1ba8e4cd), as is commit-msg. Only the last line, the path of this
-# file and the betterleaks scan differ.
 
 # Always-on hygiene check for public repositories: catch leaked local workstation paths or tailnet
 # hostnames in outgoing diffs (excluding the hook scripts themselves).
@@ -95,20 +93,9 @@ while read -r local_ref local_sha remote_ref remote_sha; do
 				exit 1
 			fi
 		done
-		if outgoing . ':!.githooks/pre-push' | LC_ALL=C grep -aE '^\+' | LC_ALL=C sed -E -e "$EXAMPLE_TS_NET" -e "$EXAMPLE_TS_NET" | LC_ALL=C grep -aE "$HYGIENE_RE" >/dev/null 2>&1; then
+		if outgoing . ':!.githooks/pre-push' ':!kits/repo/githooks/pre-push' | LC_ALL=C grep -aE '^\+' | LC_ALL=C sed -E -e "$EXAMPLE_TS_NET" -e "$EXAMPLE_TS_NET" | LC_ALL=C grep -aE "$HYGIENE_RE" >/dev/null 2>&1; then
 			echo "pre-push: outgoing diff contains a local workstation path or tailnet host; $hint" >&2
 			exit 1
-		fi
-		# The same scan as the security workflow, of the outgoing commits alone. A linked worktree keeps its objects in
-		# the main repository, which counts as external.
-		if command -v betterleaks >/dev/null 2>&1; then
-			if ! git rev-list "$local_sha" --not "$known" | betterleaks git --no-banner --no-color --redact \
-				--no-allow-signatures --include=merges --allow-external-objects --config .betterleaks.toml --commit-list-file=-; then
-				echo "pre-push: betterleaks found a secret in the outgoing commits, or could not scan them; $hint" >&2
-				exit 1
-			fi
-		else
-			echo "pre-push: betterleaks is not installed, so only the security workflow scans for secrets" >&2
 		fi
 		if [ -f "$terms" ]; then
 			status=0
@@ -144,4 +131,16 @@ for name in $(git rev-parse --local-env-vars); do
 	unset "$name"
 done
 
-pnpm verify
+if [ -f package.json ]; then
+	node --run verify -- --quiet
+elif [ -f Makefile ]; then
+	# With a file or folder of that name, make says it is up to date and runs nothing, unless the target is phony.
+	if [ -e verify ] && ! make -pnq verify 2>/dev/null | grep -Eq '^\.PHONY:(.* )?verify( |$)'; then
+		echo "pre-push: a file or folder named verify keeps make from running the target; add .PHONY: verify" >&2
+		exit 1
+	fi
+	make verify
+else
+	echo "pre-push: found neither package.json nor Makefile, so nothing checks this push; add a verify script or target" >&2
+	exit 1
+fi

@@ -1,7 +1,8 @@
 name: Security & Dead Code
 
-# From kits/github-actions/templates/security.yml of coding-kit v0.7.0 (1ba8e4cd). Runs on pull requests and weekly, because a
-# dependency can get an advisory while nothing here changes.
+# From kits/github-actions/templates/security.yml of coding-kit v0.7.0 (1ba8e4cd). Also weekly, because a dependency can
+# get an advisory while nothing here changes. check-public-hygiene.ts is added, since this repository is public.
+
 on:
   pull_request:
   schedule:
@@ -20,7 +21,7 @@ jobs:
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 15
     permissions:
-      contents: read # To check out the code.
+      contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -35,29 +36,33 @@ jobs:
       - name: Scan git history for secrets (betterleaks)
         run: betterleaks git --no-banner --no-color --redact --no-allow-signatures --include=merges --config .betterleaks.toml
 
+      - name: Refuse local paths, private hosts and session IDs in new commits
+        if: github.event_name == 'pull_request'
+        run: node scripts/check-public-hygiene.ts "origin/$BASE"
+        env:
+          BASE: ${{ github.base_ref }}
+
       - name: Scan lockfiles for known vulnerabilities (osv-scanner)
         run: osv-scanner scan source --lockfile=pnpm-lock.yaml
-
-      - name: Lint GitHub Actions workflows (actionlint)
-        run: actionlint
 
       # The job's token lets zizmor ask GitHub whether each pinned SHA belongs to the action's own
       # repository (impostor-commit), whether its comment names the right tag, and whether it has advisories.
       - name: Audit GitHub Actions workflows (zizmor)
-        run: zizmor --persona=auditor --no-ignores --strict-collection .github
+        shell: bash
+        run: |
+          zizmor --config .github/zizmor.yml --persona=auditor --no-ignores --strict-collection \
+            --no-exit-codes --format=json .github | node scripts/check-workflows.ts --zizmor
         env:
           GH_TOKEN: ${{ github.token }}
 
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 26
-          package-manager-cache: false
       - name: Install dependencies
         run: pnpm install --frozen-lockfile --ignore-scripts
 
       - name: Check each locked npm package against its registry signature
         run: pnpm audit signatures
+
+      - name: Follow request input to SSRF and path traversal (Opengrep)
+        run: opengrep scan --config node_modules/coding-kit/opengrep --enable-interfile --no-rewrite-rule-ids --error .
 
       - name: Check unused files, exports, and dependencies (knip)
         run: pnpm exec knip
