@@ -4,11 +4,12 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { startConfirm } from "./confirm.ts";
 
 let presses: string[] = [];
-let covered = false;
+/** What is on top of the button to confirm. */
+let covered: string | undefined;
 const platform = vi.spyOn(navigator, "platform", "get");
 const hasFocus = vi.spyOn(document, "hasFocus");
 /** happy-dom has no layout, so the button to confirm is everywhere. */
-document.elementFromPoint = () => (covered ? document.body : document.querySelector("[data-open] #confirm"));
+document.elementFromPoint = () => document.querySelector(covered ?? "[data-open] #confirm");
 vi.useFakeTimers();
 startConfirm();
 let heard = false;
@@ -23,12 +24,17 @@ const find = (selector: string) => {
 };
 
 const remove = 'Delete thread "one"?';
+/** T3 0.1.19 asks "Move the group too?" with this between Cancel and Confirm. */
+const otherAnswer = '<button data-slot="button" id="other">Only this thread</button>';
 
 /** Asks the way T3 does: Cancel has the focus, and an answered question fades out before it is gone. */
-const ask = async (question = remove, { row = "data-t3-shortcuts-confirm", confirm = "", open = "data-open" } = {}) => {
+const ask = async (
+  question = remove,
+  { row = "data-t3-shortcuts-confirm", confirm = "", open = "data-open", other = "" } = {},
+) => {
   document.body.innerHTML = `<div data-slot="alert-dialog-popup" role="alertdialog" ${open}><h2>${question}</h2>
     <div data-slot="alert-dialog-footer" ${row}>
-      <button data-slot="alert-dialog-close" id="cancel">Cancel</button>
+      <button data-slot="alert-dialog-close" id="cancel">Cancel</button>${other}
       <button data-slot="button" id="confirm" ${confirm}>Confirm</button>
     </div></div>`;
   for (const id of ["cancel", "confirm"]) {
@@ -69,7 +75,7 @@ const press = (keys: KeyboardEventInit = {}) => {
 };
 
 beforeEach(async () => {
-  covered = false;
+  covered = undefined;
   platform.mockReturnValue("MacIntel");
   hasFocus.mockReturnValue(true);
   document.body.innerHTML = "";
@@ -93,6 +99,17 @@ it.each([
 describe("Cmd+Enter", () => {
   it("confirms immediately, although Cancel has the focus", async () => {
     await ask();
+    expect(press()).toBe(false);
+    expect(presses).toStrictEqual([`confirm ${remove}`]);
+  });
+
+  it("confirms, and never gives the third answer that T3 puts next to Confirm for some questions", async () => {
+    await ask(remove, { other: otherAnswer });
+    expect(shown()).toStrictEqual([
+      ["Esc", "Escape"],
+      ["⌘↵", "Meta+Enter"],
+    ]);
+    expect(find("#other").hasAttribute("data-t3-shortcuts-answer")).toBe(false);
     expect(press()).toBe(false);
     expect(presses).toStrictEqual([`confirm ${remove}`]);
   });
@@ -133,9 +150,14 @@ describe("Cmd+Enter", () => {
 describe("no key works or is shown", () => {
   it.each<[string, () => void, Parameters<typeof ask>[1]]>([
     ["in a window without focus", () => hasFocus.mockReturnValue(false), {}],
-    ["behind something else", () => (covered = true), {}],
+    ["behind something else", () => (covered = "body"), {}],
     ["in another dialog of T3", () => undefined, { row: "" }],
     ["while the button is off", () => undefined, { confirm: "disabled" }],
+    [
+      "while the button is off, next to a third answer",
+      () => (covered = "#other"),
+      { confirm: "disabled", other: otherAnswer },
+    ],
   ])("%s", async (_, change, options) => {
     change();
     await ask(remove, options);

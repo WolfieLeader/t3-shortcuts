@@ -6,6 +6,9 @@ import { T3Changed } from "./errors.ts";
 export const script = "t3-shortcuts.js";
 export const styles = "t3-shortcuts.css";
 
+// T3 0.1.19 is minified in another way than 0.1.18, and the patterns match both: it calls `React.useRef(…)` instead of
+// `(0,React.useRef)(…)`, and puts a function that T3 uses once in its place, as `function(e){…}(value)`.
+
 /**
  * What T3's answer buttons do: `onClick: () => { if (…) respond(requestId, option.decision) }`.
  * T3 minifies names, so they can be anything. The answers in the menu next to the buttons don't end in `}}`.
@@ -14,14 +17,15 @@ const answerButton = /onClick:\(\)=>\{[^{}]*\((?<request>[$\w]+),(?<option>[$\w]
 
 /**
  * Which answers T3 shows as buttons: `(option) => option.decision === "decline" || option.decision === "accept"`. It
- * matches only together with the next one, so that "Always allow this session" is never in both places or in none.
+ * matches only together with the next one, so that "Always allow this session" is never in both places or in none. That
+ * one comes after it in T3 0.1.18, and before it in 0.1.19.
  */
 const inlineAnswers =
-  /(?<=function [$\w]+\((?<option>[$\w]+)\)\{return )(?=\k<option>\.decision===`decline`\|\|\k<option>\.decision===`accept`\}[^]{0,300}=>(?<other>[$\w]+)\.decision!==`decline`&&\k<other>\.decision!==`accept`&&)/g;
+  /(?<=function [$\w]+\((?<option>[$\w]+)\)\{return )(?=\k<option>\.decision===`decline`\|\|\k<option>\.decision===`accept`\})(?:(?=[^]{1,300}=>[$\w]+\.decision!==`decline`&&[$\w]+\.decision!==`accept`&&)|(?<==>[$\w]+\.decision!==`decline`&&[$\w]+\.decision!==`accept`&&[^]{0,2000}))/g;
 
 /** Which answers go into the menu next to them, once the one above changed: all others. */
 const menuAnswers =
-  /(?<=\.decision===`acceptForSession`\|\|[^]{0,400}=>)(?=(?<option>[$\w]+)\.decision!==`decline`&&\k<option>\.decision!==`accept`&&)/g;
+  /(?<==>)(?:(?<=\.decision===`acceptForSession`\|\|[^]{0,400})|(?=[^]{0,2000}\.decision===`acceptForSession`\|\|))(?=(?<option>[$\w]+)\.decision!==`decline`&&\k<option>\.decision!==`accept`&&)/g;
 
 /**
  * What "Delete" does in T3's menu of a thread: `(x = async (target, title) => { … if (asksFirst) { … confirm([
@@ -31,9 +35,12 @@ const menuAnswers =
 const deleteThread =
   /(?:(?<=\()[$\w]+=|(?<=\{return ))async\((?<target>[$\w]+),(?<title>[$\w]+)\)=>\{let (?<failure>[$\w]+)=[$\w]+\(\k<target>,[$\w]+\);if\(\k<failure>\)return \k<failure>;let [$\w]+=[$\w]+\(\),(?<found>[$\w]+)=(?<thread>[$\w]+)\(\k<target>\);if\([$\w]+&&[$\w]+\)\{let [$\w]+=\k<found>\?\.thread\.title\?\?\k<title>\?\?[$\w]+\(\k<target>\)\?\.title\?\?null,[$\w]+=await [$\w]+\(\(\)=>[$\w]+\.dialogs\.confirm\(\[[$\w]+\([$\w]+===null\?[$\w]+\(`Delete thread /g;
 
-/** The buttons under T3's question "Are you sure?": `<Footer>{cancel}{… ? <Action>Confirm</Action> : <Button>…`. */
+/**
+ * The buttons under T3's question "Are you sure?": `<Footer>{cancel}{… ? <Action>Confirm</Action> : <Button>…`. Since
+ * T3 0.1.19 it is `confirm = … ? <Action>{label}</Action> : <Button>…, <Footer>{cancel}{alternative}{confirm}`.
+ */
 const confirmButtons =
-  /(?<=\.jsxs\)\([$\w]+,\{)(?=children:\[[$\w]+,[$\w]+&&[$\w]+===(?:"default"|`default`)\?\(0,[$\w]+\.jsx\)\([$\w]+,\{onClick:(?<confirm>[$\w]+),children:\(0,[$\w]+\.jsx\)\([$\w]+,\{_hash:`[0-9a-f]+`,children:`Confirm`\}\)\}\):\(0,[$\w]+\.jsx\)\([$\w]+,\{variant:[$\w]+,onClick:\k<confirm>,)/g;
+  /(?<=\.jsxs\)\([$\w]+,\{)(?=children:\[[$\w]+,[$\w]+&&[$\w]+===(?:"default"|`default`)\?\(0,[$\w]+\.jsx\)\([$\w]+,\{onClick:(?<confirm>[$\w]+),children:\(0,[$\w]+\.jsx\)\([$\w]+,\{_hash:`[0-9a-f]+`,children:`Confirm`\}\)\}\):\(0,[$\w]+\.jsx\)\([$\w]+,\{variant:[$\w]+,onClick:\k<confirm>,)|(?=children:\[[$\w]+,[$\w]+,(?<button>[$\w]+)\]\}\))(?<=(?<![$\w])\k<button>=[$\w]+&&[$\w]+===(?:"default"|`default`)\?[$\w]+\.jsx\([$\w]+,\{onClick:\k<answer>,children:\k<label>\}\):[$\w]+\.jsx\([$\w]+,\{variant:[$\w]+,onClick:(?<answer>[$\w]+),children:(?<label>[$\w]+)\}\),[^]{0,200}\.jsxs\([$\w]+,\{)/g;
 
 /**
  * Where T3's menu of a thread finds the key of an item: `label = command ? shortcutLabel(command) : null`. It has a
@@ -42,9 +49,12 @@ const confirmButtons =
 const menuKey =
   /(?<=let (?<command>[$\w]+)=[$\w]+\[(?<item>[$\w]+)\.id\],[$\w]+=)(?=\k<command>\?(?<label>[$\w]+)\(\k<command>\):null;return [$\w]+\?\{\.\.\.\k<item>,detail:)/g;
 
-/** The start of the function with that place, which gets the items of the menu: `(items, shortcutLabel) => { return …`. */
+/**
+ * The start of the function with that place, which gets the items of the menu: `(items, shortcutLabel) => { return …`.
+ * Since T3 0.1.19 it also gets whether the key of Mark unread would do that, and leaves the key out if not.
+ */
 const menuItems =
-  /(?<=function [$\w]+\((?<items>[$\w]+),(?<label>[$\w]+)\)\{)(?=return \k<label>\?\k<items>\.map\((?<item>[$\w]+)=>\{let [$\w]+=[$\w]+\[\k<item>\.id\],)/g;
+  /(?<=function [$\w]+\((?<items>[$\w]+),(?<label>[$\w]+)(?:,[$\w]+)?\)\{)(?=return \k<label>\?\k<items>\.map\((?<item>[$\w]+)=>\{(?:if\(\k<item>\.id===`mark-unread`&&![$\w]+\)return \k<item>;)?let [$\w]+=[$\w]+\[\k<item>\.id\],)/g;
 
 /**
  * T3's menu of the thread that is open, with what each item does: `(thread, …) => { return (shortcutLabel) => {
@@ -59,7 +69,7 @@ const copy =
 
 /** The keys in T3's settings, and T3's own for the other commands: `atom((get) => withDefaults(get(keybindings) ?? []))`. */
 const keybindings =
-  /(?<=return [$\w]+\((?<get>[$\w]+)=>[$\w]+\()(?=(?<yours>\k<get>\([$\w]+\)\?\?\[\])\)\)\}var [$\w]+=[$\w]+\(\{primaryEnvironmentIdAtom:)/g;
+  /(?<=return [$\w]+\((?<get>[$\w]+)=>[$\w]+\()(?=(?<yours>\k<get>\([$\w]+\)\?\?\[\])\)\)\}(?:var [$\w]+=[$\w]+)?\(\{primaryEnvironmentIdAtom:)/g;
 
 /** T3 gives that menu its keys only for the open thread: `...clicked === open ? { shortcutLabel: … } : {}`. */
 const menuOfOpenThread = /(?<=\.\.\.)[$\w]+===[$\w]+(?=\?\{shortcutLabel:[$\w]+=>)/g;
@@ -69,18 +79,21 @@ const menuOfOpenThread = /(?<=\.\.\.)[$\w]+===[$\w]+(?=\?\{shortcutLabel:[$\w]+=
  * While the model picker is open, the numbers pick a model.
  */
 const threadNumbers =
-  /(?<=\(\)=>)[$\w]+\.getSnapshot\(\)&&![$\w]+\(\)&&[$\w]+\([$\w]+\.getSnapshot\(\),[$\w]+,\{platform:navigator\.platform,context:(?<context>[$\w]+)\((?<thread>[$\w]+)\)\}\)/g;
+  /(?<=\(\)=>)[$\w]+\.getSnapshot\(\)&&![$\w]+(?:\(\))?&&[$\w]+\([$\w]+\.getSnapshot\(\),[$\w]+,\{platform:navigator\.platform,context:(?<context>[$\w]+)\((?<thread>[$\w]+)\)\}\)/g;
 
 /** T3 has a tooltip for the model button, but not in the message box: `isComposerOwned ? <span> : <Tooltip>`. */
-const modelName = /(?<=\.isComposerOwned)\?\(0,[$\w]+\.jsx\)\(`span`,\{\.\.\./g;
+const modelName = /(?<=\.isComposerOwned)\?(?:\(0,)?[$\w]+\.jsx\)?\(`span`,\{\.\.\./g;
 
 /** T3's label for the key of a command: `(keybindings, command, options) => { if (command === null) return null; …`. */
 const keyLabel =
   /function (?<label>[$\w]+)\([$\w]+,(?<command>[$\w]+),(?<options>[$\w]+)\)\{if\(\k<command>===null\)return null;let [$\w]+=typeof \k<options>==`string`/g;
 
-/** Where T3 looks up a pressed key: `options.keybindings?.() ?? registry.get(keybindings), { …, ...focus(event) }`. */
+/**
+ * Where T3 looks up a pressed key: `options.keybindings?.() ?? registry.get(keybindings), { …, ...focus(event) }`. T3
+ * 0.1.19 has `() => { var a, b; return { ...(a = event, b = documentOf(a), { … }) } }` in place of `focus(event)`.
+ */
 const keyLookup =
-  /function [$\w]+\([^()]*\)\{[^{}]*\{commands:[^{}]*\}[^{}]*=(?<lookup>[$\w]+)\([^{}]*\?\?(?<registry>[$\w]+)\.get\((?<keybindings>[$\w]+)\),\{[^.]*\.\.\.(?<focus>[$\w]+)\(/g;
+  /function [$\w]+\([^()]*\)\{[^{}]*\{commands:[^{}]*\}[^{}]*=(?<lookup>[$\w]+)\([^{}]*\?\?(?<registry>[$\w]+)\.get\((?<keybindings>[$\w]+)\),\{[^.]*(?:\.\.\.(?<focus>[$\w]+)\(|\{(?<names>var [^;{}]+;)return\{\.\.\.(?<context>\([$\w]+=(?<event>[$\w]+),[^{}]*\{[^{}]*\}\)),)/g;
 
 const keysOnHover =
   "the keys on hover for Usage, Settle, Refresh, Branch, the address and Close tab, and in the menu of a thread that is not open";
@@ -157,7 +170,15 @@ const extras = [
   {
     name: keysOnHover,
     pattern: keyLookup,
-    text: ({ lookup, registry, keybindings, focus }: Record<string, string>) =>
+    text: ({
+      lookup,
+      registry,
+      keybindings,
+      event,
+      names,
+      context,
+      focus = `(${event}=>{${names}return${context}})`,
+    }: Record<string, string>) =>
       `globalThis.t3ShortcutsKey=command=>globalThis.t3ShortcutsLabel?.(${registry}.get(${keybindings}),command,{context:${focus}({target:document.activeElement})});` +
       `globalThis.t3ShortcutsPressed=event=>globalThis.t3ShortcutsLabel?.(${registry}.get(${keybindings}),${lookup}(event,${registry}.get(${keybindings}),{}),{});`,
   },

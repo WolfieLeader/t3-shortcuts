@@ -3,10 +3,13 @@
 // questions on the other button, such as the one before an app update.
 import { hasModifier, hint, isMac, isVisible, onWindowFocus } from "./answer.ts";
 
-/** The patch marks the row with the two buttons. A question that fades out keeps its keys, so that it doesn't move. */
+/** The patch marks the row with the buttons. A question that fades out keeps its keys, so that it doesn't move. */
 const openRow = '[data-slot="alert-dialog-popup"][data-open] [data-t3-shortcuts-confirm]';
 const cancelButton = '[data-slot="alert-dialog-close"]';
-const confirmButton = `button:not(${cancelButton}, :disabled)`;
+const answers = `button:not(${cancelButton})`;
+
+/** T3 can have a third answer between Cancel and this one, such as "Only this thread". */
+const confirmIn = (row: Element) => [...row.querySelectorAll<HTMLButtonElement>(answers)].at(-1);
 
 const show = (button: Element | null, label: string, key: string) => {
   button?.setAttribute(hint, label);
@@ -16,7 +19,7 @@ const show = (button: Element | null, label: string, key: string) => {
 export const startConfirm = () => {
   const findConfirm = () => {
     const rows = document.hasFocus() ? [...document.querySelectorAll(openRow)] : [];
-    return rows.map((row) => row.querySelector<HTMLButtonElement>(confirmButton)).find((it) => it && isVisible(it));
+    return rows.map(confirmIn).find((it) => it && !it.disabled && isVisible(it));
   };
 
   let frame: number | undefined;

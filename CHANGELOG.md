@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- **Works with T3 Code 0.1.19:** T3 builds its web client in a new way, and the patch now finds its places in both. Checked with the nightly of January 2, 2027. T3 Code 0.1.18 still works.
+- **`⌘ Enter` always confirms:** T3 0.1.19 asks some questions with a third answer next to Confirm, and the key never gives that one.
+
 ## 0.3.0
 
 - **Always allow this session without the menu:** it is a button next to Approve, and `⌥ ⇧ ⌘ Enter` (`Ctrl Alt Shift Enter` outside macOS) presses it. Cancel stays in the `…` menu.
