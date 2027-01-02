@@ -2,10 +2,11 @@
 
 Keyboard shortcuts for T3 Code, as an unofficial patch of its web client. The [README](README.md) says what they do and where the code is.
 
-- `pnpm verify` runs every check, and the pre-push hook runs it again. It doesn't open T3, so also run `node dist/cli.mjs update`, select the folder in T3, and press the keys.
+- `pnpm verify` checks what you changed, and the pre-push hook runs it again. `pnpm verify --full` checks everything, as CI does after a merge. Neither opens T3, so also run `node dist/cli.mjs update`, select the folder in T3, and press the keys.
 - **An answer can run a command on somebody's computer.** When it isn't clear which request a key means, the key does nothing. Test each such case.
 - **Show a key only while it works.**
-- **The checks come from `coding-kit` v0.7.0 (1ba8e4cd).** `security.yml` scans for secrets (with `.betterleaks.toml`), vulnerable dependencies, unsafe workflows and dead code, and `codeql.yml` scans the code. Both also run weekly. `tools/tools.tsv` pins the tools of `security.yml`.
+- **The checks come from [coding-kit](https://github.com/WolfieLeader/coding-kit) v0.7.0.** `.coding-kit.json` lists the files that stay the kit's, and `verify` fails when one is edited without an override that says why. The workflows and `tools/tools.tsv` are adapted: merge those by hand in an upgrade.
+- [`REVIEW.md`](REVIEW.md) says what a reviewer looks at.
 - **Change T3's code as little as possible.** Mark an element there, and do the rest in `src/shortcuts`. The patterns in `src/patch.ts` have to match exactly once.
 - **Look it up in T3's source** before you take a key: its default keybindings, and the places that handle the key themselves.
 - This repository is public: no private names, paths or ticket numbers.

@@ -1,5 +1,5 @@
-# From kits/repo/betterleaks.toml of coding-kit v0.7.0 (1ba8e4cd). Betterleaks loads no config on its own, so the
-# pre-push hook and the security workflow pass --config.
+# Betterleaks config: copy to the repository root as .betterleaks.toml. Betterleaks loads no config
+# on its own, so verify.ts, the security workflow and the Go Makefile pass --config.
 title = "coding-kit"
 minVersion = "2.0.3"
 
