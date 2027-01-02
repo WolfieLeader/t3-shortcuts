@@ -1,4 +1,4 @@
-# From kits/github-actions/zizmor.yml of coding-kit v0.5.0 (23f3b2c5). zizmor finds it here by itself.
+# From kits/github-actions/zizmor.yml of coding-kit v0.7.0 (1ba8e4cd). zizmor finds it here by itself.
 rules:
   anonymous-definition:
     disable: true
@@ -25,3 +25,5 @@ rules:
     config:
       policies:
         "*": hash-pin
+  weak-keygen:
+    disable: true

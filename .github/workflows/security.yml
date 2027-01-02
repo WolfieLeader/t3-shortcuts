@@ -1,6 +1,6 @@
 name: Security & Dead Code
 
-# From kits/github-actions/templates/security.yml of coding-kit v0.5.0 (23f3b2c5). Runs on pull requests and weekly, because a
+# From kits/github-actions/templates/security.yml of coding-kit v0.7.0 (1ba8e4cd). Runs on pull requests and weekly, because a
 # dependency can get an advisory while nothing here changes.
 on:
   pull_request:

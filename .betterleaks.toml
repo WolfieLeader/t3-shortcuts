@@ -1,4 +1,4 @@
-# From kits/repo/betterleaks.toml of coding-kit v0.5.0 (23f3b2c5). Betterleaks loads no config on its own, so the
+# From kits/repo/betterleaks.toml of coding-kit v0.7.0 (1ba8e4cd). Betterleaks loads no config on its own, so the
 # pre-push hook and the security workflow pass --config.
 title = "coding-kit"
 minVersion = "2.0.3"
@@ -10,9 +10,10 @@ minVersion = "2.0.3"
 # `printf '%s' "$VALUE" | betterleaks fingerprint`, with a comment saying what it is.
 filter = '''
 finding.confidence != "high" && matchesAny(attributes.path, [
-  `(^|/)(tests?|__tests__|testdata|testing|fixtures?|e2e|examples?)/`,
+  `(^|/)([Tt]ests?|__tests__|testdata|testing|fixtures?|e2e|examples?)/`,
   `\.(test|spec|e2e)\.[cm]?[jt]sx?$`,
   `_test\.go$`,
+  `_tests?\.blood$`,
   `\.mdx?$`,
   `\.example$`,
   `(^|/)(docker-)?compose[^/]*\.ya?ml$`

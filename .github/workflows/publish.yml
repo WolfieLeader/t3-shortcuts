@@ -11,7 +11,7 @@ name: Publish
 # If `main` moves right after `publish`, and `release` fails while npm has the version, don't run it all again. A
 # maintainer whose token has the `workflow` scope finishes it, with the changelog section in a file:
 #   gh release create v<version> --target <sha> --title t3-shortcuts@<version> --notes-file <file>
-# The two checks are from kits/github-actions/templates/publish-npm.yml of coding-kit v0.5.0 (23f3b2c5).
+# The two checks are from kits/github-actions/templates/publish-npm.yml of coding-kit v0.7.0 (1ba8e4cd).
 on:
   workflow_dispatch:
 
