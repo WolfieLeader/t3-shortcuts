@@ -48,13 +48,40 @@ const threadMenu = "function menu(s,Vt){return cF(items,{...s===Vt?{shortcutLabe
 const answerFilters =
   "function fp(e){return e.decision===`decline`||e.decision===`accept`}function pp(e){return t=>({...t,label:e(t.label)})}function mp(e){return t=>t.decision!==`decline`&&t.decision!==`accept`&&(t.scope!==`project`||e)}";
 
+/** The places that T3 0.1.19 has in another form. It calls `Q.jsx(…)`, and puts a function that it uses once in its place. */
+const since0118 = {
+  answers: answerFilters,
+  confirm: confirmButtons,
+  sidebar: `${threadNumbers};${menuKeys};${threadMenu}`,
+  keybindings,
+  keyLookup,
+  modelName,
+};
+const since0119: typeof since0118 = {
+  answers:
+    "const mp=f=>function(e){return t=>t.decision!==`decline`&&t.decision!==`accept`&&(t.scope!==`project`||e)}(f);function fp(e){return e.decision===`decline`||e.decision===`accept`}",
+  confirm:
+    'j=u&&l==="default"?Q.jsx(By,{onClick:h,children:p}):Q.jsx(zd,{variant:l,onClick:h,children:p}),e[41]=j,M=Q.jsxs(JC,{children:[w,A,j]})',
+  sidebar: [
+    "r=()=>YX.getSnapshot()&&!Ime&&JH(bX.getSnapshot(),e,{platform:navigator.platform,context:JX(t)})",
+    "function cF(e,t,n){return t?e.map(e=>{if(e.id===`mark-unread`&&!n)return e;let r=sF[e.id],i=r?t(r):null;return i?{...e,detail:i}:e}):e}",
+    threadMenu.replace(".shortcutLabel)", ".shortcutLabel,canToggleUnread)"),
+  ].join(";"),
+  keybindings:
+    "var Ij=function(e){let t=$(n=>n(e.config));return $(e=>Bj(e(t)??[]))}({primaryEnvironmentIdAtom:OQ,config:1});",
+  // Here `e` and `n` are T3's registry and its keys, and inside `readContext` they are something else.
+  keyLookup:
+    "function Tw(c,l){if(l.isComposing)return;let{commands:u,options:d}=c,f=rm(l,d.keybindings?.()??e.get(n),{matchCommand:e=>u[e]!==void 0,readContext:()=>{var e,n;return{...(e=l,n=Sw(e),{focus:n.focus}),...d.context?.()}}});return f}",
+  modelName: "e.isComposerOwned?Q.jsx(`span`,{...ue,children:q}):Q.jsx(E,{label:oe,children:q})",
+};
+
 const temporaryFolder = Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem;
   return yield* fs.makeTempDirectoryScoped({ prefix: "t3-shortcuts-" });
 });
 
 /** A small T3 client in a temporary folder, and the ways to change it and to build from it. */
-const setup = Effect.gen(function* () {
+const setupOf = Effect.fnUntraced(function* (t3: typeof since0118) {
   const fs = yield* FileSystem.FileSystem;
   const root = yield* temporaryFolder;
   const [base, frontend] = [join(root, "base"), join(root, "frontends/t3-shortcuts")];
@@ -62,11 +89,11 @@ const setup = Effect.gen(function* () {
   const write = (file: string, text: string) => fs.writeFileString(join(base, file), text);
   yield* write("index.html", '<head><script type="module" src="/assets/main.js"></script></head>');
   yield* write("assets/main.js", `(${remove}`);
-  yield* write("assets/answers.js", answerFilters);
+  yield* write("assets/answers.js", t3.answers);
   yield* write("assets/chat.js", `let ${button};${menu}`);
-  yield* write("assets/sidebar.js", `${threadNumbers};${menuKeys};${threadMenu}`);
-  yield* write("assets/confirm.js", confirmButtons);
-  yield* write("assets/thread.js", `${keybindings};${menuReader}${copy}`);
+  yield* write("assets/sidebar.js", t3.sidebar);
+  yield* write("assets/confirm.js", t3.confirm);
+  yield* write("assets/thread.js", `${t3.keybindings};${menuReader}${copy}`);
   return {
     base,
     frontend,
@@ -75,6 +102,7 @@ const setup = Effect.gen(function* () {
     read: (file: string) => fs.readFileString(join(frontend, file)),
   };
 });
+const setup = setupOf(since0118);
 
 layer(NodeServices.layer)("publish", (it) => {
   it.effect("marks the answer buttons, and loads the shortcuts before T3", () =>
@@ -106,26 +134,28 @@ layer(NodeServices.layer)("publish", (it) => {
 
   it.effect("shows Always allow this session as a button, and leaves the other answers in the menu", () =>
     Effect.gen(function* () {
-      const { build, read } = yield* setup;
-      yield* build;
-      const code = `${yield* read("assets/answers.js")};
+      for (const t3 of [since0118, since0119]) {
+        const { build, read } = yield* setupOf(t3);
+        yield* build;
+        const code = `${yield* read("assets/answers.js")};
         const all = ["cancel", "decline", "acceptForSession", "accept", "acceptAlways"].map((decision) => ({ decision }));
         JSON.stringify([fp, mp(true)].map((isShown) => all.filter(isShown).map(({ decision }) => decision)))`;
-      expect(runInNewContext(code)).toBe(
-        JSON.stringify([
-          ["decline", "acceptForSession", "accept"],
-          ["cancel", "acceptAlways"],
-        ]),
-      );
+        expect(runInNewContext(code)).toBe(
+          JSON.stringify([
+            ["decline", "acceptForSession", "accept"],
+            ["cancel", "acceptAlways"],
+          ]),
+        );
+      }
     }),
   );
 
   it.effect("leaves both lists of answers as they were when T3 changed one of them", () =>
     Effect.gen(function* () {
-      for (const code of [
-        answerFilters.replace("e.decision===`decline`", "e.decision==`decline`"),
-        answerFilters.replace("t.decision!==`decline`", "t.decision!=`decline`"),
-      ]) {
+      for (const code of [since0118.answers, since0119.answers].flatMap((answers) => [
+        answers.replace("e.decision===`decline`", "e.decision==`decline`"),
+        answers.replace("t.decision!==`decline`", "t.decision!=`decline`"),
+      ])) {
         const { build, read, write } = yield* setup;
         yield* write("assets/answers.js", code);
         const log = vi.fn<typeof console.log>();
@@ -178,25 +208,31 @@ layer(NodeServices.layer)("publish", (it) => {
 
   it.effect("marks the buttons of T3's own questions, whichever of them T3 shows", () =>
     Effect.gen(function* () {
-      const { build, read } = yield* setup;
-      yield* build;
       const jsx = (type: string, props: Record<string, unknown>) => ({ type, ...props });
-      const names = { JC: "row", By: "action", zd: "button", K: "text", w: "cancel", h: "confirm" };
-      for (const [l, type] of [
-        ["default", "action"],
-        ["destructive", "button"],
+      const names = { JC: "row", By: "action", zd: "button", K: "text", w: "cancel", h: "confirm", A: "other", e: [] };
+      for (const { t3, others } of [
+        { t3: since0118, others: [] },
+        { t3: since0119, others: ["other"] },
       ]) {
-        const row: unknown = runInNewContext(yield* read("assets/confirm.js"), {
-          ...names,
-          Q: { jsx, jsxs: jsx },
-          u: true,
-          l,
-        });
-        expect(row).toMatchObject({
-          type: "row",
-          "data-t3-shortcuts-confirm": "",
-          children: ["cancel", { type, onClick: "confirm" }],
-        });
+        const { build, read } = yield* setupOf(t3);
+        yield* build;
+        for (const [l, type] of [
+          ["default", "action"],
+          ["destructive", "button"],
+        ]) {
+          const row: unknown = runInNewContext(yield* read("assets/confirm.js"), {
+            ...names,
+            Q: { jsx, jsxs: jsx },
+            p: "label",
+            u: true,
+            l,
+          });
+          expect(row).toMatchObject({
+            type: "row",
+            "data-t3-shortcuts-confirm": "",
+            children: ["cancel", ...others, { type, onClick: "confirm" }],
+          });
+        }
       }
     }),
   );
@@ -284,39 +320,44 @@ layer(NodeServices.layer)("publish", (it) => {
 
   it.effect("gives the shortcuts T3's own label for a key, and the model button T3's own tooltip", () =>
     Effect.gen(function* () {
-      const { build, read, write } = yield* setup;
-      // T3 can move these places to other files, also to the file of the answer buttons.
-      yield* write("assets/chat.js", `let ${button};${menu};${keyLookup}`);
-      yield* write("assets/keys.js", keyLabel);
-      yield* write("assets/model.js", modelName);
-      const log = vi.fn<Console.Console["log"]>();
-      yield* build.pipe(Effect.provideService(Console.Console, { ...console, log }));
-      expect(log).not.toHaveBeenCalled();
-      expect(yield* read("assets/chat.js")).toContain('"data-t3-shortcuts"');
-      const [, lookup = ""] = (yield* read("assets/chat.js")).split(`${menu};`);
-      const page = {
-        Y: { get: (keybindings: string) => ({ "usage.open": `${keybindings} ⌘U in ` }) },
-        Ci: "yours:",
-        Sw: ({ target }: { target: string }) => ({ focus: target }),
-        document: { activeElement: "the terminal" },
-      };
-      expect(runInNewContext(`${yield* read("assets/keys.js")};${lookup};t3ShortcutsKey("usage.open")`, page)).toBe(
-        "yours: ⌘U in the terminal",
-      );
-      const pressed = 't3ShortcutsPressed({command:"usage.open"})+" "+t3ShortcutsPressed({command:null})';
-      const rm = ({ command }: { command: string | null }) => command;
-      expect(runInNewContext(`${yield* read("assets/keys.js")};${lookup};${pressed}`, { ...page, rm })).toBe(
-        "yours: ⌘U in  null",
-      );
-      const model = {
-        e: { isComposerOwned: true },
-        ue: {},
-        q: "Opus",
-        oe: "Opus · ⇧⌘M",
-        E: "Tooltip",
-        Q: { jsx: (type: string, { label }: { label?: string }) => `${type}: ${label}` },
-      };
-      expect(runInNewContext(yield* read("assets/model.js"), model)).toBe("Tooltip: Opus · ⇧⌘M");
+      for (const t3 of [since0118, since0119]) {
+        const { build, read, write } = yield* setupOf(t3);
+        // T3 can move these places to other files, also to the file of the answer buttons.
+        yield* write("assets/chat.js", `let ${button};${menu};${t3.keyLookup}`);
+        yield* write("assets/keys.js", keyLabel);
+        yield* write("assets/model.js", t3.modelName);
+        const log = vi.fn<Console.Console["log"]>();
+        yield* build.pipe(Effect.provideService(Console.Console, { ...console, log }));
+        expect(log).not.toHaveBeenCalled();
+        expect(yield* read("assets/chat.js")).toContain('"data-t3-shortcuts"');
+        const [, lookup = ""] = (yield* read("assets/chat.js")).split(`${menu};`);
+        const registry = { get: (keybindings: string) => ({ "usage.open": `${keybindings} ⌘U in ` }) };
+        const page = {
+          Y: registry,
+          Ci: "yours:",
+          e: registry,
+          n: "yours:",
+          Sw: ({ target }: { target: string }) => ({ focus: target }),
+          document: { activeElement: "the terminal" },
+        };
+        expect(runInNewContext(`${yield* read("assets/keys.js")};${lookup};t3ShortcutsKey("usage.open")`, page)).toBe(
+          "yours: ⌘U in the terminal",
+        );
+        const pressed = 't3ShortcutsPressed({command:"usage.open"})+" "+t3ShortcutsPressed({command:null})';
+        const rm = ({ command }: { command: string | null }) => command;
+        expect(runInNewContext(`${yield* read("assets/keys.js")};${lookup};${pressed}`, { ...page, rm })).toBe(
+          "yours: ⌘U in  null",
+        );
+        const model = {
+          e: { isComposerOwned: true },
+          ue: {},
+          q: "Opus",
+          oe: "Opus · ⇧⌘M",
+          E: "Tooltip",
+          Q: { jsx: (type: string, { label }: { label?: string }) => `${type}: ${label}` },
+        };
+        expect(runInNewContext(yield* read("assets/model.js"), model)).toBe("Tooltip: Opus · ⇧⌘M");
+      }
     }),
   );
 
@@ -338,74 +379,107 @@ layer(NodeServices.layer)("publish", (it) => {
 
   it.effect("shows the number of each thread all the time, and while the model picker is open only when T3 does", () =>
     Effect.gen(function* () {
-      const { build, read } = yield* setup;
-      yield* build;
-      const code = yield* read("assets/sidebar.js");
-      const isShown = (state: { held: boolean; modelPickerOpen: boolean }): unknown =>
-        runInNewContext(`${code};r()`, {
-          YX: { getSnapshot: () => state.held },
-          bX: { getSnapshot: () => state },
-          Ime: () => false,
-          JH: ({ held }: typeof state, keybindings: string) => held && keybindings === "yours",
-          JX: (thread: string) => ({ modelPickerOpen: thread === "open" && state.modelPickerOpen }),
-          navigator: { platform: "MacIntel" },
-          e: "yours",
-          t: "open",
-        });
-      expect(isShown({ held: false, modelPickerOpen: false })).toBe(true);
-      expect(isShown({ held: false, modelPickerOpen: true })).toBe(false);
-      expect(isShown({ held: true, modelPickerOpen: true })).toBe(true);
+      for (const { t3, Ime } of [
+        { t3: since0118, Ime: () => false },
+        { t3: since0119, Ime: false },
+      ]) {
+        const { build, read } = yield* setupOf(t3);
+        yield* build;
+        const code = yield* read("assets/sidebar.js");
+        const isShown = (state: { held: boolean; modelPickerOpen: boolean }): unknown =>
+          runInNewContext(`${code};r()`, {
+            YX: { getSnapshot: () => state.held },
+            bX: { getSnapshot: () => state },
+            Ime,
+            JH: ({ held }: typeof state, keybindings: string) => held && keybindings === "yours",
+            JX: (thread: string) => ({ modelPickerOpen: thread === "open" && state.modelPickerOpen }),
+            navigator: { platform: "MacIntel" },
+            e: "yours",
+            t: "open",
+          });
+        expect(isShown({ held: false, modelPickerOpen: false })).toBe(true);
+        expect(isShown({ held: false, modelPickerOpen: true })).toBe(false);
+        expect(isShown({ held: true, modelPickerOpen: true })).toBe(true);
+      }
     }),
   );
 
   it.effect("shows the keys in the menu of every thread, and only of the open one when they can't work there", () =>
     Effect.gen(function* () {
-      const { build, read } = yield* setup;
+      for (const t3 of [since0118, since0119]) {
+        const { build, read } = yield* setupOf(t3);
+        yield* build;
+        const code = yield* read("assets/sidebar.js");
+        const items = ["pin", "mark-unread", "rename", "archive", "delete"].map((id) => ({ id }));
+        const open = (thread: string, shortcuts: Record<string, unknown>): unknown =>
+          runInNewContext(`${code};JSON.stringify(menu("${thread}","open").map(({id,detail})=>detail??id))`, {
+            items,
+            sF: { pin: "thread.pin" },
+            T: "yours",
+            canToggleUnread: true,
+            ev: (keybindings: string, command: string) => `${keybindings} ${command}`,
+            ...shortcuts,
+          });
+        const t3ShortcutsMenuKey = ({ id }: { id: string }, labelOf: (command: string) => string, command?: string) =>
+          command === undefined ? `our ${id}` : `${labelOf(command)}!`;
+        const all = JSON.stringify(["yours thread.pin!", "our mark-unread", "our rename", "our archive", "our delete"]);
+        const none = JSON.stringify(items.map(({ id }) => id));
+        const working = { t3ShortcutsMenuKey, t3ShortcutsPressed: () => null };
+        expect([open("open", working), open("other", working)]).toStrictEqual([all, all]);
+        expect([open("open", { t3ShortcutsMenuKey }), open("other", { t3ShortcutsMenuKey })]).toStrictEqual([
+          all,
+          none,
+        ]);
+        expect(open("open", {})).toBe(
+          JSON.stringify(["yours thread.pin", "mark-unread", "rename", "archive", "delete"]),
+        );
+        const t3ShortcutsMenuItems = (all: { id: string }[]) => all.slice(1);
+        expect([open("open", { t3ShortcutsMenuItems }), open("other", { t3ShortcutsMenuItems })]).toStrictEqual([
+          JSON.stringify(["mark-unread", "rename", "archive", "delete"]),
+          JSON.stringify(["mark-unread", "rename", "archive", "delete"]),
+        ]);
+      }
+    }),
+  );
+
+  it.effect("shows no key on Mark unread when T3 0.1.19 shows none, as it would mark the thread read", () =>
+    Effect.gen(function* () {
+      const { build, read } = yield* setupOf(since0119);
       yield* build;
-      const code = yield* read("assets/sidebar.js");
-      const items = ["pin", "mark-unread", "rename", "archive", "delete"].map((id) => ({ id }));
-      const open = (thread: string, shortcuts: Record<string, unknown>): unknown =>
-        runInNewContext(`${code};JSON.stringify(menu("${thread}","open").map(({id,detail})=>detail??id))`, {
-          items,
-          sF: { pin: "thread.pin" },
-          T: "yours",
-          ev: (keybindings: string, command: string) => `${keybindings} ${command}`,
-          ...shortcuts,
-        });
-      const t3ShortcutsMenuKey = ({ id }: { id: string }, labelOf: (command: string) => string, command?: string) =>
-        command === undefined ? `our ${id}` : `${labelOf(command)}!`;
-      const all = JSON.stringify(["yours thread.pin!", "our mark-unread", "our rename", "our archive", "our delete"]);
-      const none = JSON.stringify(items.map(({ id }) => id));
-      const working = { t3ShortcutsMenuKey, t3ShortcutsPressed: () => null };
-      expect([open("open", working), open("other", working)]).toStrictEqual([all, all]);
-      expect([open("open", { t3ShortcutsMenuKey }), open("other", { t3ShortcutsMenuKey })]).toStrictEqual([all, none]);
-      expect(open("open", {})).toBe(JSON.stringify(["yours thread.pin", "mark-unread", "rename", "archive", "delete"]));
-      const t3ShortcutsMenuItems = (all: { id: string }[]) => all.slice(1);
-      expect([open("open", { t3ShortcutsMenuItems }), open("other", { t3ShortcutsMenuItems })]).toStrictEqual([
-        JSON.stringify(["mark-unread", "rename", "archive", "delete"]),
-        JSON.stringify(["mark-unread", "rename", "archive", "delete"]),
-      ]);
+      const page = {
+        items: [{ id: "mark-unread" }, { id: "rename" }],
+        sF: { "mark-unread": "thread.toggleRead" },
+        canToggleUnread: false,
+        t3ShortcutsMenuKey: ({ id }: { id: string }) => `our ${id}`,
+        t3ShortcutsPressed: () => null,
+      };
+      const code = `${yield* read("assets/sidebar.js")};JSON.stringify(menu("other","open"))`;
+      expect(runInNewContext(code, page)).toBe(
+        JSON.stringify([{ id: "mark-unread" }, { id: "rename", detail: "our rename" }]),
+      );
     }),
   );
 
   it.effect("adds the new keys to those in T3's settings, and leaves the list as it was without them", () =>
     Effect.gen(function* () {
-      const { build, read } = yield* setup;
-      yield* build;
-      const code = yield* read("assets/thread.js");
-      const list = (yours: string[] | null, shortcuts: Record<string, unknown>): unknown =>
-        runInNewContext(`${code};JSON.stringify(Ij(get))`, {
-          $: (read: unknown) => read,
-          Bj: (all: string[]) => ["T3's", ...all],
-          OQ: "",
-          get: () => yours,
-          ...shortcuts,
-        });
-      const t3ShortcutsKeybindings = (yours: string[]) => ["new", ...yours];
-      expect(list(["yours"], { t3ShortcutsKeybindings })).toBe(JSON.stringify(["T3's", "new", "yours"]));
-      expect(list(null, { t3ShortcutsKeybindings })).toBe(JSON.stringify(["T3's", "new"]));
-      expect(list(["yours"], {})).toBe(JSON.stringify(["T3's", "yours"]));
-      expect(list(null, {})).toBe(JSON.stringify(["T3's"]));
+      for (const t3 of [since0118, since0119]) {
+        const { build, read } = yield* setupOf(t3);
+        yield* build;
+        const code = yield* read("assets/thread.js");
+        const list = (yours: string[] | null, shortcuts: Record<string, unknown>): unknown =>
+          runInNewContext(`${code};JSON.stringify(Ij(get))`, {
+            $: (read: unknown) => read,
+            Bj: (all: string[]) => ["T3's", ...all],
+            OQ: "",
+            get: () => yours,
+            ...shortcuts,
+          });
+        const t3ShortcutsKeybindings = (yours: string[]) => ["new", ...yours];
+        expect(list(["yours"], { t3ShortcutsKeybindings })).toBe(JSON.stringify(["T3's", "new", "yours"]));
+        expect(list(null, { t3ShortcutsKeybindings })).toBe(JSON.stringify(["T3's", "new"]));
+        expect(list(["yours"], {})).toBe(JSON.stringify(["T3's", "yours"]));
+        expect(list(null, {})).toBe(JSON.stringify(["T3's"]));
+      }
     }),
   );
 
